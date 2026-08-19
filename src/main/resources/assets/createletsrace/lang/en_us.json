@@ -1,0 +1,13 @@
+{
+  "itemGroup.createletsrace": "Example Mod Tab",
+  "block.createletsrace.example_block": "Example Block",
+  "item.createletsrace.example_item": "Example Item",
+
+  "createletsrace.configuration.title": "Create: Lets Race! Configs",
+  "createletsrace.configuration.section.createletsrace.common.toml": "Create: Lets Race! Configs",
+  "createletsrace.configuration.section.createletsrace.common.toml.title": "Create: Lets Race! Configs",
+  "createletsrace.configuration.items": "Item List",
+  "createletsrace.configuration.logDirtBlock": "Log Dirt Block",
+  "createletsrace.configuration.magicNumberIntroduction": "Magic Number Text",
+  "createletsrace.configuration.magicNumber": "Magic Number"
+}

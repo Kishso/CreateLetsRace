@@ -1,0 +1,167 @@
+package com.example.createletsrace;
+
+import com.example.createletsrace.network.StopRacePacket;
+import com.simibubi.create.Create;
+
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
+import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
+
+
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+public class RaceCart {
+
+    private Level currentLevel;
+    private String cartId;
+    private SubLevel cartSublevel;
+
+    private Item primaryFrequencyItem = Items.REDSTONE;
+
+    private RaceCartRedstoneLink redstoneLinkAccelerate = new RaceCartRedstoneLink();
+    private RaceCartRedstoneLink redstoneLinkBrake = new RaceCartRedstoneLink();
+    private RaceCartRedstoneLink redstoneLinkTurnLeft = new RaceCartRedstoneLink();
+    private RaceCartRedstoneLink redstoneLinkTurnRight = new RaceCartRedstoneLink();
+
+    public RaceCart(String cartId) {
+        this.cartId = cartId;
+    }
+
+    public String getCartId() {
+        return cartId;
+    }
+
+    public void SetSublevel(SubLevel sublevel) {
+        this.cartSublevel = sublevel;
+    }
+
+
+    public void InitRedstoneLinks(Level world) {
+
+        CreateLetsRace.LOGGER.info("Initializing redstone links for RaceCart in world: " + world);
+
+        this.currentLevel = world;
+
+        redstoneLinkAccelerate.SetFrequencyItems(primaryFrequencyItem, Items.GREEN_DYE);
+        redstoneLinkBrake.SetFrequencyItems(primaryFrequencyItem, Items.RED_DYE);
+        redstoneLinkTurnLeft.SetFrequencyItems(primaryFrequencyItem, Items.BLUE_DYE);
+        redstoneLinkTurnRight.SetFrequencyItems(primaryFrequencyItem, Items.YELLOW_DYE);
+        
+        Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(currentLevel, redstoneLinkAccelerate);
+        Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(currentLevel, redstoneLinkBrake);
+        Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(currentLevel, redstoneLinkTurnLeft);
+        Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(currentLevel, redstoneLinkTurnRight);
+    }
+
+    public void RemoveRedstoneLinks() {
+        if (currentLevel != null) {
+            Create.REDSTONE_LINK_NETWORK_HANDLER.removeFromNetwork(currentLevel, redstoneLinkAccelerate);
+            Create.REDSTONE_LINK_NETWORK_HANDLER.removeFromNetwork(currentLevel, redstoneLinkBrake);
+            Create.REDSTONE_LINK_NETWORK_HANDLER.removeFromNetwork(currentLevel, redstoneLinkTurnLeft);
+            Create.REDSTONE_LINK_NETWORK_HANDLER.removeFromNetwork(currentLevel, redstoneLinkTurnRight);
+
+            currentLevel = null;
+        }
+    }
+
+    public void RespawnCart()
+    {
+        if (cartSublevel == null) {
+            CreateLetsRace.LOGGER.warn("Cannot respawn cart {}: sublevel is null.", cartId);
+            return;
+        }
+
+        if(cartSublevel instanceof ServerSubLevel serverSublevel)
+        {
+            ServerSubLevelContainer container =
+                SubLevelContainer.getContainer(serverSublevel.getLevel());
+
+            if (container == null || serverSublevel.isRemoved()) {
+                CreateLetsRace.LOGGER.warn(
+                    "Cannot respawn cart {}: physics container is unavailable.",
+                    cartId
+                );
+                return;
+            }
+
+            var pose = serverSublevel.logicalPose();
+            pose.position().y += 4.0;
+            pose.orientation().identity();
+
+            PhysicsPipeline pipeline = container.physicsSystem().getPipeline();
+
+            // Move the actual physics body, not only the logical pose.
+            pipeline.teleport(
+                serverSublevel,
+                pose.position(),
+                pose.orientation()
+            );
+            pipeline.resetVelocity(serverSublevel);
+            pipeline.wakeUp(serverSublevel);
+
+            serverSublevel.updateBoundingBox();
+
+            // Force a fresh pose update to tracking clients.
+            serverSublevel.lastNetworkedPose()
+                .position()
+                .add(0.0, 1.0E7, 0.0);
+
+        }
+
+        CreateLetsRace.LOGGER.info("Respawned cart {}.", cartId);
+
+    }
+
+    public void SwitchPrimaryFrequencyItem(Item item) {
+        primaryFrequencyItem = item;
+    }
+
+
+    public void MapInput(RaceCartInputs input, boolean isPressed) {
+        // Map inputs to actions
+        CreateLetsRace.LOGGER.info("Mapping input: " + input + " | Pressed: " + isPressed);
+        if(currentLevel == null) {
+            CreateLetsRace.LOGGER.warn("Current level is null. Cannot map input.");
+            return;
+        }
+
+        switch (input) {
+            case Accelerate:
+                redstoneLinkAccelerate.setReceivedStrength(isPressed ? 15 : 0);
+                Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(currentLevel, redstoneLinkAccelerate);
+                break;
+            case Brake:
+                redstoneLinkBrake.setReceivedStrength(isPressed ? 15 : 0);
+                Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(currentLevel, redstoneLinkBrake);
+                break;
+            case TurnLeft:
+                redstoneLinkTurnLeft.setReceivedStrength(isPressed ? 15 : 0);
+                Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(currentLevel, redstoneLinkTurnLeft);
+                break;
+            case TurnRight:
+                redstoneLinkTurnRight.setReceivedStrength(isPressed ? 15 : 0);
+                Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(currentLevel, redstoneLinkTurnRight);
+                break;
+            case RespawnCart:
+                if(isPressed)
+                {
+                    RespawnCart();
+                }
+                break;
+            case StopRace:
+                if(isPressed)
+                {
+                    CreateLetsRace.GlobalRacerRoster.StopRace(); 
+                    PacketDistributor.sendToAllPlayers(new StopRacePacket());
+                }
+                break;
+        }
+    }
+
+}
