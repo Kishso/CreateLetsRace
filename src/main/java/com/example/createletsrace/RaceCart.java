@@ -3,20 +3,20 @@ package com.example.createletsrace;
 import com.example.createletsrace.network.StopRacePacket;
 import com.simibubi.create.Create;
 
-import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
-
-
+import net.minecraft.core.HolderLookup.Provider;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-public class RaceCart {
+public class RaceCart{
 
     private Level currentLevel;
     private String cartId;
@@ -41,6 +41,9 @@ public class RaceCart {
         this.cartSublevel = sublevel;
     }
 
+    public SubLevel getSubLevel(){
+        return this.cartSublevel;
+    }
 
     public void InitRedstoneLinks(Level world) {
 
@@ -120,6 +123,11 @@ public class RaceCart {
 
     public void SwitchPrimaryFrequencyItem(Item item) {
         primaryFrequencyItem = item;
+    }
+
+    public Item getPrimaryFrequencyItem()
+    {
+        return this.primaryFrequencyItem;
     }
 
 

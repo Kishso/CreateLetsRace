@@ -10,6 +10,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.SubLevelHelper;
+import dev.ryanhcode.sable.api.command.SubLevelArgumentType;
 import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
@@ -62,18 +63,22 @@ public class CommandRegister {
         );
 
         dispatcher.register(Commands.literal("addCart")
+            .then(Commands.argument("sublevel", SubLevelArgumentType.subLevels()))
             .then(Commands.argument("cartId", StringArgumentType.string())
             .then(Commands.argument("primaryFrequency", ItemArgument.item(event.getBuildContext())).executes(context -> {
-                String cartId = StringArgumentType.getString(context, "cartId");
 
                 if(context.getSource().getLevel().isClientSide()) {
                     context.getSource().sendFailure(Component.literal("This command can only be run on the server."));
                     return 0; // Failure
                 }
 
+                String cartId = StringArgumentType.getString(context, "cartId");
+                SubLevel sublevel = SubLevelArgumentType.getSingleSubLevel(context, "sublevel");
+
                 // Add the cart to the server-side map
                 RaceCart cart = new RaceCart(cartId);
                 cart.SwitchPrimaryFrequencyItem(ItemArgument.getItem(context, "primaryFrequency").getItem());
+                cart.SetSublevel(sublevel);
                 CreateLetsRace.GlobalCartRoster.addRaceCart(cart);
                 context.getSource().sendSuccess(() -> Component.literal("Cart added!"), true);
                 return 1; // Success
