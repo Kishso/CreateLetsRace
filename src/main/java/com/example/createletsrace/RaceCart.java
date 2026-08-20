@@ -29,16 +29,14 @@ public class RaceCart{
     private RaceCartRedstoneLink redstoneLinkTurnLeft = new RaceCartRedstoneLink();
     private RaceCartRedstoneLink redstoneLinkTurnRight = new RaceCartRedstoneLink();
 
-    public RaceCart(String cartId) {
+    public RaceCart(String cartId, SubLevel subLevel, Item primaryFrequency) {
         this.cartId = cartId;
+        this.cartSublevel = subLevel;
+        this.primaryFrequencyItem = primaryFrequency;
     }
 
     public String getCartId() {
         return cartId;
-    }
-
-    public void SetSublevel(SubLevel sublevel) {
-        this.cartSublevel = sublevel;
     }
 
     public SubLevel getSubLevel(){
@@ -119,10 +117,6 @@ public class RaceCart{
 
         CreateLetsRace.LOGGER.info("Respawned cart {}.", cartId);
 
-    }
-
-    public void SwitchPrimaryFrequencyItem(Item item) {
-        primaryFrequencyItem = item;
     }
 
     public Item getPrimaryFrequencyItem()

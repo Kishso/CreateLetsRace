@@ -81,11 +81,9 @@ public class CartRoster extends SavedData{
             var subLevel = container.getSubLevel(cart.getUUID("sublevel_id"));
 
             ResourceLocation loc = ResourceLocation.parse(cart.getString("primary_frequency"));
-            Item frquencyItem = BuiltInRegistries.ITEM.get(loc);
+            Item frequencyItem = BuiltInRegistries.ITEM.get(loc);
 
-            var newCart = new RaceCart(cartId);
-            newCart.SetSublevel(subLevel);
-            newCart.SwitchPrimaryFrequencyItem(frquencyItem);
+            var newCart = new RaceCart(cartId, subLevel, frequencyItem);
             newCart.InitRedstoneLinks(level);
 
             data.addRaceCart(newCart);

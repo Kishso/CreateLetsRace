@@ -72,13 +72,11 @@ public class CommandRegister {
                     return 0; // Failure
                 }
 
-                String cartId = StringArgumentType.getString(context, "cartId");
-                SubLevel sublevel = SubLevelArgumentType.getSingleSubLevel(context, "sublevel");
-
                 // Add the cart to the server-side map
-                RaceCart cart = new RaceCart(cartId);
-                cart.SwitchPrimaryFrequencyItem(ItemArgument.getItem(context, "primaryFrequency").getItem());
-                cart.SetSublevel(sublevel);
+                RaceCart cart = new RaceCart(
+                    StringArgumentType.getString(context, "cartId"),
+                    SubLevelArgumentType.getSingleSubLevel(context, "sublevel"),
+                    ItemArgument.getItem(context, "primaryFrequency").getItem());
                 CreateLetsRace.GlobalCartRoster.addRaceCart(cart);
                 context.getSource().sendSuccess(() -> Component.literal("Cart added!"), true);
                 return 1; // Success
@@ -122,21 +120,17 @@ public class CommandRegister {
                     CreateLetsRace.GlobalRacerRoster.StartRace(context.getSource().getLevel());
 
                     var entities = context.getSource().getLevel().getAllEntities();
-                    var foxes = new ArrayList<Integer>();
+                    var racerEntities = new ArrayList<Integer>();
                     
                     for(var entity : entities){
                         if(entity instanceof ArmorStand)
                         {
-                            foxes.add(entity.getId());
-
-                            var sublevel = Sable.HELPER.getContaining(entity);
-                            var cart = CreateLetsRace.GlobalCartRoster.getRaceCartById("cart1");
-                            cart.SetSublevel(sublevel);
+                            racerEntities.add(entity.getId());
                         }
 
                     
                     }
-                    PacketDistributor.sendToAllPlayers(new StartRacePacket(foxes));
+                    PacketDistributor.sendToAllPlayers(new StartRacePacket(racerEntities));
                     context.getSource().sendSuccess(() -> Component.literal("Race started!"), true);
                     return 1; // Success
                 })

@@ -145,7 +145,7 @@ public class CreateLetsRace {
             // Safe to run server-specific logic for this level/dimension
             DimensionDataStorage storage = serverLevel.getDataStorage();
                 GlobalCartRoster = storage.computeIfAbsent(
-                    new SavedData.Factory<CartRoster>(CartRoster::create, CartRoster::load, null), MODID);
+                    new SavedData.Factory<CartRoster>(CartRoster::create, (tag, registries) -> CartRoster.load(tag, registries, serverLevel)), MODID);
         }
     }
 
