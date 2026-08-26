@@ -57,8 +57,12 @@ public class RacerClient {
                     }
                 }
             }
+
+            // Or Use Keyboard Input
+            GLFWwindow* currentWindow = glfwGetCurrentContext();
+            
+            if(GLFW.glfw)
         }
-        
         return new RacerClient(racerId, selectedJoystickId);
     }
 
@@ -115,6 +119,7 @@ public class RacerClient {
             PacketDistributor.sendToServer(new ControllerInputPacket(racerId, input, isPressed));
         }
     }
+    
 
     
 }

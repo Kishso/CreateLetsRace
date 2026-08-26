@@ -2,6 +2,7 @@ package com.example.createletsrace;
 
 import com.simibubi.create.Create;
 
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
 public class RacerServer {
@@ -33,7 +34,5 @@ public class RacerServer {
         raceCart.RemoveRedstoneLinks();
         CreateLetsRace.LOGGER.info("Race stopped for racer: " + racerId);
     }
-
-
 
 }

@@ -10,8 +10,10 @@ import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -164,6 +166,13 @@ public class RaceCart{
                 }
                 break;
         }
+    }
+
+    
+
+    public void LoadSurroundings()
+    {
+        ChunkPos chunk = new ChunkPos(cartSubleve(0, 0));
     }
 
 }
