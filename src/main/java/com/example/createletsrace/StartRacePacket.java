@@ -60,8 +60,8 @@ public record StartRacePacket(List<Integer> localRacersIds) implements CustomPac
                         var vehicle = entity.getVehicle();
                         if(vehicle != null)
                         {
-                            var clientSublevel = Sable.HELPER.getContainingClient(vehicle);
-                            clientSublevel.logicalPose().scale().set(0.5, 0.5, 0.5);
+                            // var clientSublevel = Sable.HELPER.getContainingClient(vehicle);
+                            // clientSublevel.logicalPose().scale().set(0.5, 0.5, 0.5);
                             
                         }
                     }

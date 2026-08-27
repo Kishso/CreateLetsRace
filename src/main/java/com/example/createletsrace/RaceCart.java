@@ -1,21 +1,32 @@
 package com.example.createletsrace;
 
+import org.joml.Vector3d;
+
 import com.example.createletsrace.network.StopRacePacket;
+import com.mojang.datafixers.util.Unit;
 import com.simibubi.create.Create;
 
+import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.SableCompanion;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public class RaceCart{
@@ -42,7 +53,7 @@ public class RaceCart{
     }
 
     public SubLevel getSubLevel(){
-        return this.cartSublevel;
+        return cartSublevel;
     }
 
     public void InitRedstoneLinks(Level world) {
@@ -168,11 +179,34 @@ public class RaceCart{
         }
     }
 
-    
-
     public void LoadSurroundings()
     {
-        ChunkPos chunk = new ChunkPos(cartSubleve(0, 0));
+        if(cartSublevel == null)
+        {
+            return;
+        }
+
+        var localPos = new Vector3d(0, 0, 0);
+        //var globalPos = SableCompanion.INSTANCE.projectOutOfSubLevel(cartSublevel.getLevel(), localPos);
+
+        var globalPos = cartSublevel.lastPose().position();
+
+        var chunkPosX = SectionPos.blockToSectionCoord(globalPos.x());
+        var chunkPosZ = SectionPos.blockToSectionCoord(globalPos.z());
+
+        if(currentLevel instanceof ServerLevel serverLevel)
+        {
+            serverLevel.setChunkForced(chunkPosX, chunkPosZ, true);
+
+            serverLevel.getChunkSource().addRegionTicket(
+                TicketType.PLAYER,
+                new ChunkPos(chunkPosX, chunkPosZ),
+                3,
+                new ChunkPos(chunkPosX, chunkPosZ)
+            ); 
+        }
+
+        
     }
 
 }

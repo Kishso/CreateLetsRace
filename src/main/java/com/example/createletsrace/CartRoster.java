@@ -4,21 +4,27 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import org.apache.logging.log4j.core.util.UuidUtil;
+
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 public class CartRoster extends SavedData{
     
@@ -42,6 +48,11 @@ public class CartRoster extends SavedData{
         return null; // Return null if no cart with the given ID is found
     }
 
+    public List<RaceCart> getAllCarts()
+    {
+        return raceCarts;
+    }
+
     public void addRaceCart(RaceCart cart) {
         raceCarts.add(cart);
         this.setDirty();
@@ -55,7 +66,7 @@ public class CartRoster extends SavedData{
         {
             var cartTag = new CompoundTag();
             cartTag.putString("cart_id", cart.getCartId());
-            cartTag.putUUID("sublevel_id", cart.getSubLevel().getUniqueId());
+            cartTag.putUUID("sublevel_id", cart.getSubLevel() == null? UUID.fromString(null) : cart.getSubLevel().getUniqueId());
             cartTag.putString("primary_frequency", cart.getPrimaryFrequencyItem().getDescriptionId());
 
             cartList.add(cartTag);
@@ -66,7 +77,7 @@ public class CartRoster extends SavedData{
         return tag;
     }
 
-        // Load existing instance of saved data
+    // Load existing instance of saved data
     public static CartRoster load(CompoundTag tag, HolderLookup.Provider lookupProvider, ServerLevel level) {
         CartRoster data = new CartRoster();
 
@@ -79,6 +90,11 @@ public class CartRoster extends SavedData{
             var cart = cartListTag.getCompound(idx);
             var cartId = cart.getString("cart_id");
             var subLevel = container.getSubLevel(cart.getUUID("sublevel_id"));
+
+            if(subLevel == null)
+            {
+                continue;
+            }
 
             ResourceLocation loc = ResourceLocation.parse(cart.getString("primary_frequency"));
             Item frequencyItem = BuiltInRegistries.ITEM.get(loc);

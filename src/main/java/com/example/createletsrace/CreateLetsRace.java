@@ -1,6 +1,7 @@
 package com.example.createletsrace;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 
 import org.slf4j.Logger;
 
@@ -39,6 +40,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.HandlerThread;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -128,7 +130,7 @@ public class CreateLetsRace {
         }
     }
 
-    public static CartRoster GlobalCartRoster = new CartRoster();
+    public static HashMap<ServerLevel, CartRoster> GlobalCartRosters = new HashMap<>();
     public static RacerRoster GlobalRacerRoster = new RacerRoster();
 
     // You can use SubscribeEvent and let the Event Bus discover methods to call
@@ -140,13 +142,24 @@ public class CreateLetsRace {
     }
 
     @SubscribeEvent
-    public static void onServerLevelLoad(LevelEvent.Load event) {
+    public void onServerLevelLoad(LevelEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel serverLevel) {
             // Safe to run server-specific logic for this level/dimension
             DimensionDataStorage storage = serverLevel.getDataStorage();
-                GlobalCartRoster = storage.computeIfAbsent(
-                    new SavedData.Factory<CartRoster>(CartRoster::create, (tag, registries) -> CartRoster.load(tag, registries, serverLevel)), MODID);
+                GlobalCartRosters.put(serverLevel, storage.computeIfAbsent(
+                    new SavedData.Factory<CartRoster>(CartRoster::create, (tag, registries) -> CartRoster.load(tag, registries, serverLevel)), MODID));
         }
+    }
+
+    @SubscribeEvent
+    public void onServerPostTick(ServerTickEvent.Post event) {
+        // Retrieve the server instance directly from the event
+        for(var level : event.getServer().getAllLevels())
+        for(var cart : GlobalCartRosters.get(level).getAllCarts())
+        {
+            cart.LoadSurroundings();
+        }
+        
     }
 
     public void registerPayloads(final RegisterPayloadHandlersEvent event) {

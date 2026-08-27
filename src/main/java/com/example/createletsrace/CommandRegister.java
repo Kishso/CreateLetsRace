@@ -63,11 +63,12 @@ public class CommandRegister {
         );
 
         dispatcher.register(Commands.literal("addCart")
-            .then(Commands.argument("sublevel", SubLevelArgumentType.subLevels()))
+            .then(Commands.argument("sublevel", SubLevelArgumentType.singleSubLevel())
             .then(Commands.argument("cartId", StringArgumentType.string())
             .then(Commands.argument("primaryFrequency", ItemArgument.item(event.getBuildContext())).executes(context -> {
 
-                if(context.getSource().getLevel().isClientSide()) {
+                var level = context.getSource().getLevel();
+                if(level.isClientSide()) {
                     context.getSource().sendFailure(Component.literal("This command can only be run on the server."));
                     return 0; // Failure
                 }
@@ -77,10 +78,10 @@ public class CommandRegister {
                     StringArgumentType.getString(context, "cartId"),
                     SubLevelArgumentType.getSingleSubLevel(context, "sublevel"),
                     ItemArgument.getItem(context, "primaryFrequency").getItem());
-                CreateLetsRace.GlobalCartRoster.addRaceCart(cart);
+                CreateLetsRace.GlobalCartRosters.get(level).addRaceCart(cart);
                 context.getSource().sendSuccess(() -> Component.literal("Cart added!"), true);
                 return 1; // Success
-            })))
+            }))))
         );
 
         dispatcher.register(Commands.literal("selectCart")
@@ -90,7 +91,8 @@ public class CommandRegister {
                 String racerId = StringArgumentType.getString(context, "racerId");
                 String cartId = StringArgumentType.getString(context, "cartId");
 
-                if(context.getSource().getLevel().isClientSide()) {
+                var level = context.getSource().getLevel();
+                if(level.isClientSide()) {
                     context.getSource().sendFailure(Component.literal("This command can only be run on the server."));
                     return 0; // Failure
                 }
@@ -101,7 +103,7 @@ public class CommandRegister {
                     return 0; // Failure
                 }
 
-                var cart = CreateLetsRace.GlobalCartRoster.getRaceCartById(cartId);
+                var cart = CreateLetsRace.GlobalCartRosters.get(level).getRaceCartById(cartId);
                 if(cart == null) {
                     context.getSource().sendFailure(Component.literal("No cart found with ID: " + cartId));
                     return 0; // Failure
@@ -117,9 +119,10 @@ public class CommandRegister {
             Commands.literal("startRace")
                 .executes(context -> {
                     // Start the race for all racers in the roster
-                    CreateLetsRace.GlobalRacerRoster.StartRace(context.getSource().getLevel());
+                    var level = context.getSource().getLevel();
+                    CreateLetsRace.GlobalRacerRoster.StartRace(level);
 
-                    var entities = context.getSource().getLevel().getAllEntities();
+                    var entities = level.getAllEntities();
                     var racerEntities = new ArrayList<Integer>();
                     
                     for(var entity : entities){
