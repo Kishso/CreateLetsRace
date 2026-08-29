@@ -69,6 +69,7 @@ public record StartRacePacket(List<Integer> localRacersIds) implements CustomPac
             }
 
             SplitScreenManager.setTrackedEntities(entities);
+            SplitScreenManager.start();
         });
     }
 

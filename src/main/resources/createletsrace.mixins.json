@@ -3,7 +3,11 @@
   "package": "com.example.createletsrace.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "GameRendererMixin"
+    "GameRendererMixin",
+    "ClientPacketListenerMixin",
+    "LevelRendererAccessor",
+    "MixinSectionOcclusionGraph",
+    "LevelRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

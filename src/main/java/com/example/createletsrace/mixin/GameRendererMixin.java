@@ -23,4 +23,5 @@ public class GameRendererMixin {
             ci.cancel(); // Bypass standard single-viewport rendering loop
         }
     }
+    
 }

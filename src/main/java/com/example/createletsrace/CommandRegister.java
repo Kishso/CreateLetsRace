@@ -56,6 +56,9 @@ public class CommandRegister {
 
                         // Add the racer to the server-side map
                         CreateLetsRace.GlobalRacerRoster.addServerRacer(new RacerServer(racerId));
+                        
+                        CreateLetsRace.GlobalRacerRoster.addInvolvedPlayer(context.getSource().getPlayer());
+
                         context.getSource().sendSuccess(() -> Component.literal("Racer added!"), true);
                         return 1; // Success
                     })

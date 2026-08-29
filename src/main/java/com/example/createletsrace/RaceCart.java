@@ -1,5 +1,8 @@
 package com.example.createletsrace;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import org.joml.Vector3d;
 
 import com.example.createletsrace.network.StopRacePacket;
@@ -16,8 +19,11 @@ import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -179,15 +185,14 @@ public class RaceCart{
         }
     }
 
+    private Set<ChunkPos> trackedChunks = new HashSet<>();
+
     public void LoadSurroundings()
     {
         if(cartSublevel == null)
         {
             return;
         }
-
-        var localPos = new Vector3d(0, 0, 0);
-        //var globalPos = SableCompanion.INSTANCE.projectOutOfSubLevel(cartSublevel.getLevel(), localPos);
 
         var globalPos = cartSublevel.lastPose().position();
 
@@ -196,14 +201,57 @@ public class RaceCart{
 
         if(currentLevel instanceof ServerLevel serverLevel)
         {
-            serverLevel.setChunkForced(chunkPosX, chunkPosZ, true);
+            Set<ChunkPos> currentChunks = new HashSet<>();
+            for(int x = -3; x <= 3; x++)
+            {
+                for(int z = -3; z <= 3; z++)
+                {
+                    currentChunks.add(new ChunkPos(chunkPosX + x, chunkPosZ + z));
+                }
+            }
+            
+            var newChunks = currentChunks;
+            newChunks.removeAll(trackedChunks);
+
+            var staleChunks = trackedChunks;
+            staleChunks.removeAll(currentChunks);
+
+            for(var chunk : newChunks)
+            {
+                serverLevel.setChunkForced(chunk.x, chunk.z, true);
+            }
+
+            for(var chunk: staleChunks)
+            {
+                serverLevel.setChunkForced(chunk.x, chunk.z, false);
+            }
+
+            ChunkPos center = new ChunkPos(chunkPosX, chunkPosZ);
 
             serverLevel.getChunkSource().addRegionTicket(
                 TicketType.PLAYER,
-                new ChunkPos(chunkPosX, chunkPosZ),
+                center,
                 3,
-                new ChunkPos(chunkPosX, chunkPosZ)
+                center
             ); 
+
+            var involvedPlayers = CreateLetsRace.GlobalRacerRoster.getInvolvedPlayers();
+            for(var player : involvedPlayers)
+            {
+
+                if(player instanceof ServerPlayer serverPlayer)
+                {
+                    serverPlayer.connection.send(new ClientboundSetChunkCacheCenterPacket(chunkPosX, chunkPosZ));
+                    // serverPlayer.connection.chunkSender.markChunkPendingToSend(serverLevel.getChunk(chunkPosX, chunkPosZ));
+                    for(var chunk : newChunks)
+                    {
+                        serverPlayer.connection.chunkSender.markChunkPendingToSend(serverLevel.getChunk(chunk.x, chunk.z));
+                    }
+
+                }
+            }
+
+            trackedChunks = currentChunks;
         }
 
         

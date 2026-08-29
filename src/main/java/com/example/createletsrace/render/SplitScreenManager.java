@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 
+import dev.ryanhcode.sable.companion.SableCompanion;
 import dev.ryanhcode.sable.mixinhelpers.camera.new_camera_types.SableCameraTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -18,13 +19,33 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import com.example.createletsrace.CreateLetsRaceClient;
+import com.example.createletsrace.mixin.*;
+
 public class SplitScreenManager {
     private static boolean active = false;
     private static final List<Entity> trackedEntities = new ArrayList<>();
     private static final List<RenderTarget> viewports = new ArrayList<>();
 
+    private static Entity originalEntity = null;
+    private static int originalWidth = 0;
+    private static int originalHeight = 0;
+
     public static boolean isActive() {
         return active;
+    }
+
+    public static void start()
+    {
+        active = true;
+
+        Minecraft mc = Minecraft.getInstance();
+        originalEntity = mc.cameraEntity;
+
+        originalWidth = mc.getWindow().getWidth();
+        originalHeight = mc.getWindow().getHeight();
+
+        setupFramebuffers();
     }
 
     public static void stop()
@@ -32,13 +53,28 @@ public class SplitScreenManager {
         active = false;
         trackedEntities.clear();
         viewports.clear();
+
+        Minecraft mc = Minecraft.getInstance();
+
+        RenderSystem.viewport(0, 0, originalWidth, originalHeight);
+        mc.getMainRenderTarget().bindWrite(true);
+        mc.cameraEntity = originalEntity;
+
+        originalEntity = null;
+        originalWidth = 0;
+        originalHeight = 0;
+
     }
 
     public static void setTrackedEntities(List<Entity> entities) {
         trackedEntities.clear();
         trackedEntities.addAll(entities);
-        active = !trackedEntities.isEmpty();
-        setupFramebuffers();
+        
+    }
+
+    public static List<Entity> getTrackedEntities()
+    {
+        return trackedEntities;
     }
 
     private static void setupFramebuffers() {
@@ -61,14 +97,10 @@ public class SplitScreenManager {
 
     public static void renderSplitScreen(GameRenderer renderer, DeltaTracker deltaTracker, boolean renderLevel) {
         Minecraft mc = Minecraft.getInstance();
-        Entity originalEntity = mc.cameraEntity;
         RenderTarget mainBuffer = mc.getMainRenderTarget();
 
         mc.options.setCameraType(SableCameraTypes.SUB_LEVEL_VIEW);
 
-        int originalWidth = mc.getWindow().getWidth();
-        int originalHeight = mc.getWindow().getHeight();
-        
         // Calculate segment dimensions for display
         int segmentWidth = (trackedEntities.size() == 2) ? originalWidth / 2 : originalWidth;
         int segmentHeight = (trackedEntities.size() == 2) ? originalHeight : originalHeight / trackedEntities.size();
@@ -80,6 +112,18 @@ public class SplitScreenManager {
 
             rt.bindWrite(true);
             mc.cameraEntity = target;
+
+            // Access your ViewArea chunk collection array
+            com.example.createletsrace.mixin.LevelRendererAccessor accessor = 
+                (com.example.createletsrace.mixin.LevelRendererAccessor) mc.levelRenderer;
+                
+            net.minecraft.client.renderer.ViewArea viewAreaInstance = accessor.getViewArea();
+            if(viewAreaInstance != null &&  SableCompanion.INSTANCE.getContaining(target) != null)
+            {
+                var cartPosition = SableCompanion.INSTANCE.getContaining(target).logicalPose();
+                viewAreaInstance.repositionCamera(cartPosition.position().x(), cartPosition.position().z());
+            }
+
             renderer.renderLevel(deltaTracker);
         }
 
@@ -131,9 +175,5 @@ public class SplitScreenManager {
             GlStateManager._colorMask(true, true, true, true);
         }
 
-        // Step 3: Restore state
-        RenderSystem.viewport(0, 0, originalWidth, originalHeight);
-        mainBuffer.bindWrite(true);
-        mc.cameraEntity = originalEntity;
     }
 }
