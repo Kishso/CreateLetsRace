@@ -2,28 +2,24 @@ package com.example.createletsrace;
 
 import java.util.ArrayList;
 
-import org.joml.Vector3d;
-
+import com.example.createletsrace.network.CreateGamePacket;
+import com.example.createletsrace.network.StartRacePacket;
 import com.example.createletsrace.network.StopRacePacket;
+import com.example.createletsrace.racing.GameInstance;
+import com.example.createletsrace.racing.RaceCart;
+import com.example.createletsrace.tracks.Checkpoint;
+import com.example.createletsrace.tracks.RaceTrack;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 
-import dev.ryanhcode.sable.Sable;
-import dev.ryanhcode.sable.api.SubLevelHelper;
 import dev.ryanhcode.sable.api.command.SubLevelArgumentType;
-import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
-import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
-import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
-import dev.ryanhcode.sable.sublevel.ServerSubLevel;
-import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.commands.arguments.item.ItemArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.animal.Fox;
-import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.npc.Villager;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -35,35 +31,28 @@ public class CommandRegister {
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
+
+        dispatcher.register(Commands.literal("createGame").executes(
+            context -> {
+                if(context.getSource().getLevel().isClientSide()) {
+                    context.getSource().sendFailure(Component.literal("This command can only be run on the server."));
+                    return 0; // Failure
+                }
+
+                var level = context.getSource().getLevel();
+                var gameInstance = new GameInstance(level);
+                gameInstance.addClient(context.getSource().getPlayer());
+                CreateLetsRace.GAME_INSTANCES.put(context.getSource().getPlayer(), gameInstance);
+                
+                PacketDistributor.sendToPlayer(context.getSource().getPlayer(), new CreateGamePacket());
+
+                gameInstance.setCurrentState(GameInstance.State.WAITING_FOR_PLAYERS);
         
-        dispatcher.register(
-            Commands.literal("addRacer")
-                .then(Commands.argument("racerId", StringArgumentType.string())
-                    .executes(context -> {
-                        String racerId = StringArgumentType.getString(context, "racerId");
+                context.getSource().sendSuccess(() -> Component.literal("Game instance started!"), true);
+                return 1; // Success
+            }
 
-                        if(context.getSource().getLevel().isClientSide()) {
-                            context.getSource().sendFailure(Component.literal("This command can only be run on the server."));
-                            return 0; // Failure
-                        }
-
-                        if(context.getSource().getPlayer() == null) {
-                            context.getSource().sendFailure(Component.literal("This command can only be run by a player."));
-                            return 0; // Failure
-                        }
-
-                        PacketDistributor.sendToPlayer(context.getSource().getPlayer(), new AddRacerRequestPacket(racerId));
-
-                        // Add the racer to the server-side map
-                        CreateLetsRace.GlobalRacerRoster.addServerRacer(new RacerServer(racerId));
-                        
-                        CreateLetsRace.GlobalRacerRoster.addInvolvedPlayer(context.getSource().getPlayer());
-
-                        context.getSource().sendSuccess(() -> Component.literal("Racer added!"), true);
-                        return 1; // Success
-                    })
-                )
-        );
+        ));
 
         dispatcher.register(Commands.literal("addCart")
             .then(Commands.argument("sublevel", SubLevelArgumentType.singleSubLevel())
@@ -79,43 +68,57 @@ public class CommandRegister {
                 // Add the cart to the server-side map
                 RaceCart cart = new RaceCart(
                     StringArgumentType.getString(context, "cartId"),
-                    SubLevelArgumentType.getSingleSubLevel(context, "sublevel"),
+                    level,
+                    SubLevelArgumentType.getSingleSubLevel(context, "sublevel").getUniqueId(),
                     ItemArgument.getItem(context, "primaryFrequency").getItem());
-                CreateLetsRace.GlobalCartRosters.get(level).addRaceCart(cart);
+                CreateLetsRace.CART_ROSTERS.get(level).addRaceCart(cart);
                 context.getSource().sendSuccess(() -> Component.literal("Cart added!"), true);
                 return 1; // Success
             }))))
         );
 
-        dispatcher.register(Commands.literal("selectCart")
-            .then(Commands.argument("racerId", StringArgumentType.string())
-            .then(Commands.argument("cartId", StringArgumentType.string())
+        dispatcher.register(
+            Commands.literal("createTrack")
+                .then(Commands.argument("trackName", StringArgumentType.string())
                 .executes(context -> {
-                String racerId = StringArgumentType.getString(context, "racerId");
-                String cartId = StringArgumentType.getString(context, "cartId");
+                    var trackRoster = CreateLetsRace.TRACK_ROSTERS.get(context.getSource().getLevel());
+                    if(trackRoster != null)
+                    {
+                        trackRoster.addTrack(new RaceTrack(StringArgumentType.getString(context, "trackName")));
+                        context.getSource().sendSuccess(() -> Component.literal("Track added!"), true);
+                    }
+                    return 1;
+                }))
+        );
 
-                var level = context.getSource().getLevel();
-                if(level.isClientSide()) {
-                    context.getSource().sendFailure(Component.literal("This command can only be run on the server."));
-                    return 0; // Failure
+        dispatcher.register(
+            Commands.literal("addCheckpoint")
+            .then(Commands.argument("trackName", StringArgumentType.string())
+            .then(Commands.argument("positionOne", BlockPosArgument.blockPos())
+            .then(Commands.argument("positionTwo", BlockPosArgument.blockPos())
+            .executes(context -> {
+                var trackRoster = CreateLetsRace.TRACK_ROSTERS.get(context.getSource().getLevel());
+                if(trackRoster == null)
+                {
+                    return 0;
                 }
 
-                var racer = CreateLetsRace.GlobalRacerRoster.getServerRacerById(racerId);
-                if(racer == null) {
-                    context.getSource().sendFailure(Component.literal("No racer found with ID: " + racerId));
-                    return 0; // Failure
+                var track = trackRoster.getRaceTrack(StringArgumentType.getString(context, "trackName"));
+                if(track == null)
+                {
+                    return 0;
                 }
 
-                var cart = CreateLetsRace.GlobalCartRosters.get(level).getRaceCartById(cartId);
-                if(cart == null) {
-                    context.getSource().sendFailure(Component.literal("No cart found with ID: " + cartId));
-                    return 0; // Failure
-                }
-
-                racer.SetRaceCart(cart);
-                context.getSource().sendSuccess(() -> Component.literal("Racer " + racerId + " has selected cart " + cartId), true);
-                return 1; // Success
-            })))
+                track.addCheckPoint(
+                    new Checkpoint(
+                        BlockPosArgument.getBlockPos(context, "positionOne"),
+                        BlockPosArgument.getBlockPos(context, "positionTwo")
+                        )
+                    );
+                trackRoster.markDirty();
+                context.getSource().sendSuccess(() -> Component.literal("Checkpoint added!"), true);
+                return 1;
+            }))))
         );
 
         dispatcher.register(
@@ -133,8 +136,6 @@ public class CommandRegister {
                         {
                             racerEntities.add(entity.getId());
                         }
-
-                    
                     }
                     PacketDistributor.sendToAllPlayers(new StartRacePacket(racerEntities));
                     context.getSource().sendSuccess(() -> Component.literal("Race started!"), true);

@@ -12,6 +12,7 @@ import net.minecraft.world.item.Items;
 public class RaceCartRedstoneLink implements IRedstoneLinkable {
 
     int power = 0;
+    BlockPos currentBlockPos = new BlockPos(0, 0, 0);
 
     Frequency primaryFrequency = Frequency.of(new ItemStack(Items.REDSTONE));
     Frequency secondaryFrequency = Frequency.of(new ItemStack(Items.REDSTONE));
@@ -43,7 +44,7 @@ public class RaceCartRedstoneLink implements IRedstoneLinkable {
         return true;
     }
 
-    void SetFrequencyItems(Item primaryItem, Item secondaryItem) {
+    public void SetFrequencyItems(Item primaryItem, Item secondaryItem) {
         this.primaryFrequency = Frequency.of(new ItemStack(primaryItem));
         this.secondaryFrequency = Frequency.of(new ItemStack(secondaryItem));
     }
@@ -61,7 +62,12 @@ public class RaceCartRedstoneLink implements IRedstoneLinkable {
     @Override
     public BlockPos getLocation() {
         
-        return new BlockPos(0, 0, 0);
+        return currentBlockPos;
+    }
+
+    public void setLocation(BlockPos pos)
+    {
+        currentBlockPos = pos;
     }
     
 }

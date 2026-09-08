@@ -1,4 +1,4 @@
-package com.example.createletsrace;
+package com.example.createletsrace.racing;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;

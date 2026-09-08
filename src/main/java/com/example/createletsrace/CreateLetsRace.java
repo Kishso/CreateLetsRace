@@ -2,20 +2,35 @@ package com.example.createletsrace;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 
 import org.slf4j.Logger;
 
+import com.example.createletsrace.network.ControllerInputPacket;
+import com.example.createletsrace.network.CreateGamePacket;
+import com.example.createletsrace.network.NewPlayerRequestPacket;
+import com.example.createletsrace.network.NewPlayerResponsePacket;
+import com.example.createletsrace.network.SelectedCartPacket;
+import com.example.createletsrace.network.StartRacePacket;
 import com.example.createletsrace.network.StopRacePacket;
+import com.example.createletsrace.network.UpdateGameStatePacket;
+import com.example.createletsrace.racing.CartRoster;
+import com.example.createletsrace.racing.GameInstance;
+import com.example.createletsrace.racing.PlayerRoster;
+import com.example.createletsrace.tracks.TrackRoster;
 import com.mojang.logging.LogUtils;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.redstone.link.IRedstoneLinkable;
 
+import dev.ryanhcode.sable.companion.SableCompanion;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
@@ -38,10 +53,14 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.DirectionalPayloadHandler;
 import net.neoforged.neoforge.network.registration.HandlerThread;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -130,8 +149,19 @@ public class CreateLetsRace {
         }
     }
 
-    public static HashMap<ServerLevel, CartRoster> GlobalCartRosters = new HashMap<>();
-    public static RacerRoster GlobalRacerRoster = new RacerRoster();
+    public static HashMap<ServerLevel, CartRoster> CART_ROSTERS = new HashMap<>();
+    public static HashMap<ServerLevel, TrackRoster> TRACK_ROSTERS = new HashMap<>();
+    public static PlayerRoster GlobalRacerRoster = new PlayerRoster();
+
+    public static HashMap<Player, GameInstance> GAME_INSTANCES = new HashMap<>();
+    
+
+    public static boolean isInvolvedRacePlayer(Entity player) {
+        if(GAME_INSTANCES.containsKey(player)) {
+            return true;
+        }
+        return false;
+    }
 
     // You can use SubscribeEvent and let the Event Bus discover methods to call
     @SubscribeEvent
@@ -139,27 +169,39 @@ public class CreateLetsRace {
         // Do something when the server starts
         LOGGER.info("HELLO from server starting");  
 
+        
+
     }
 
     @SubscribeEvent
     public void onServerLevelLoad(LevelEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel serverLevel) {
-            // Safe to run server-specific logic for this level/dimension
+            // Create.REDSTONE_LINK_NETWORK_HANDLER.networksIn(serverLevel).clear();
             DimensionDataStorage storage = serverLevel.getDataStorage();
-                GlobalCartRosters.put(serverLevel, storage.computeIfAbsent(
-                    new SavedData.Factory<CartRoster>(CartRoster::create, (tag, registries) -> CartRoster.load(tag, registries, serverLevel)), MODID));
+            CART_ROSTERS.put(serverLevel, storage.computeIfAbsent(
+                new SavedData.Factory<CartRoster>(CartRoster::create, (tag, registries) -> CartRoster.load(tag, registries, serverLevel)), MODID + "_cart_roster"));
+            TRACK_ROSTERS.put(serverLevel, storage.computeIfAbsent(
+                new SavedData.Factory<TrackRoster>(TrackRoster::create, (tag, registries) -> TrackRoster.load(tag, registries, serverLevel)), MODID + "_track_roster"));
         }
     }
 
     @SubscribeEvent
+    public void onChunkLoad(ChunkEvent.Load event) {
+        if (event.getLevel() instanceof ServerLevel serverLevel) {
+            // Safe to run server-specific logic for this level/dimension
+
+        }
+    }
+
+
+    @SubscribeEvent
     public void onServerPostTick(ServerTickEvent.Post event) {
         // Retrieve the server instance directly from the event
-        for(var level : event.getServer().getAllLevels())
-        for(var cart : GlobalCartRosters.get(level).getAllCarts())
+        for(var gameInstance : new HashSet<GameInstance>(GAME_INSTANCES.values()))
         {
-            cart.LoadSurroundings();
+            gameInstance.tick();
         }
-        
+    
     }
 
     public void registerPayloads(final RegisterPayloadHandlersEvent event) {
@@ -173,12 +215,6 @@ public class CreateLetsRace {
         );
 
         registrar.playToClient(
-            AddRacerRequestPacket.TYPE,
-            AddRacerRequestPacket.STREAM_CODEC,
-            AddRacerRequestPacket::handleClient
-        );
-
-        registrar.playToClient(
             StartRacePacket.TYPE,
             StartRacePacket.STREAM_CODEC,
             StartRacePacket::handleClient
@@ -189,5 +225,36 @@ public class CreateLetsRace {
             StopRacePacket.STREAM_CODEC,
             StopRacePacket::handleClient
         );
+
+        registrar.playToClient(
+            CreateGamePacket.TYPE,
+            CreateGamePacket.STREAM_CODEC,
+            CreateGamePacket::handleClient
+        );
+
+        registrar.playBidirectional(
+            UpdateGameStatePacket.TYPE,
+            UpdateGameStatePacket.STREAM_CODEC,
+            new DirectionalPayloadHandler<>(
+                UpdateGameStatePacket::handleClient, 
+                UpdateGameStatePacket::handle)
+        );
+
+        registrar.playToServer(
+            NewPlayerRequestPacket.TYPE,
+            NewPlayerRequestPacket.STREAM_CODEC,
+            NewPlayerRequestPacket::handle
+        );
+
+        registrar.playToClient(
+            NewPlayerResponsePacket.TYPE,
+            NewPlayerResponsePacket.STREAM_CODEC,
+            NewPlayerResponsePacket::handleClient
+        );
+
+        registrar.playToClient(
+            SelectedCartPacket.TYPE,
+            SelectedCartPacket.STREAM_CODEC,
+            SelectedCartPacket::handleClient);
     }
 }

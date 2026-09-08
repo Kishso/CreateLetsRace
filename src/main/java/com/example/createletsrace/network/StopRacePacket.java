@@ -1,25 +1,15 @@
 package com.example.createletsrace.network;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.CameraType;
-import net.minecraft.client.Minecraft;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.util.ArrayList;
-import java.util.List;
 
 import com.example.createletsrace.CreateLetsRace;
 import com.example.createletsrace.render.SplitScreenManager;
 
-import dev.ryanhcode.sable.Sable;
-import dev.ryanhcode.sable.mixinhelpers.camera.new_camera_types.SableCameraTypes;
 
 
 public record StopRacePacket() implements CustomPacketPayload {

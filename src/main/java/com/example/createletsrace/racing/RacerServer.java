@@ -1,8 +1,7 @@
-package com.example.createletsrace;
+package com.example.createletsrace.racing;
 
-import com.simibubi.create.Create;
+import com.example.createletsrace.CreateLetsRace;
 
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
 public class RacerServer {
@@ -17,16 +16,16 @@ public class RacerServer {
         return racerId;
     }
 
-    RaceCart GetRaceCart() {
+    public RaceCart GetRaceCart() {
         return raceCart;
     }
 
-    void SetRaceCart(RaceCart cart) {
+    public void SetRaceCart(RaceCart cart) {
         this.raceCart = cart;
     }
 
     public void StartRace(Level world) {
-        raceCart.InitRedstoneLinks(world);
+        raceCart.InitRedstoneLinks();
         CreateLetsRace.LOGGER.info("Race started for racer: " + racerId);
     }
 

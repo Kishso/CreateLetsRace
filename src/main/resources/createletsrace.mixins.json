@@ -4,10 +4,13 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "GameRendererMixin",
-    "ClientPacketListenerMixin",
+    "GameRendererAccessor",
+    "ClientLevelMixin",
+    "SubLevelTrackingSystemMixin",
     "LevelRendererAccessor",
-    "MixinSectionOcclusionGraph",
-    "LevelRendererMixin"
+    "ChunkMapAccessor",
+    "TrackedEntityAccessor",
+    "ClientChunkCacheMixin"
   ],
   "injectors": {
     "defaultRequire": 1

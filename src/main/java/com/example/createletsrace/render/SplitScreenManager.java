@@ -13,14 +13,15 @@ import dev.ryanhcode.sable.mixinhelpers.camera.new_camera_types.SableCameraTypes
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.core.SectionPos;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.world.entity.Entity;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import com.example.createletsrace.CreateLetsRaceClient;
-import com.example.createletsrace.mixin.*;
+import com.example.createletsrace.CreateLetsRace;
 
 public class SplitScreenManager {
     private static boolean active = false;
@@ -53,16 +54,6 @@ public class SplitScreenManager {
         active = false;
         trackedEntities.clear();
         viewports.clear();
-
-        Minecraft mc = Minecraft.getInstance();
-
-        RenderSystem.viewport(0, 0, originalWidth, originalHeight);
-        mc.getMainRenderTarget().bindWrite(true);
-        mc.cameraEntity = originalEntity;
-
-        originalEntity = null;
-        originalWidth = 0;
-        originalHeight = 0;
 
     }
 
@@ -99,6 +90,17 @@ public class SplitScreenManager {
         Minecraft mc = Minecraft.getInstance();
         RenderTarget mainBuffer = mc.getMainRenderTarget();
 
+        if(trackedEntities.size() == 0)
+        {
+            return;
+        }
+
+        if(mc.gameMode == null)
+        {
+            CreateLetsRace.LOGGER.warn("GameMode is null, skipping split-screen rendering.");
+            return;
+        }
+
         mc.options.setCameraType(SableCameraTypes.SUB_LEVEL_VIEW);
 
         // Calculate segment dimensions for display
@@ -122,7 +124,41 @@ public class SplitScreenManager {
             {
                 var cartPosition = SableCompanion.INSTANCE.getContaining(target).logicalPose();
                 viewAreaInstance.repositionCamera(cartPosition.position().x(), cartPosition.position().z());
+
+                var chunkX = SectionPos.blockToSectionCoord(cartPosition.position().x());
+                var chunkZ = SectionPos.blockToSectionCoord(cartPosition.position().z());
+                
+                mc.level.getChunkSource().updateViewCenter(chunkX, chunkZ);
             }
+
+            // --- FIX FOR REMOTE ENTITIES AND FRUSTUM DISAPPEARING ---
+            // Cast to your GameRenderer Accessor
+            com.example.createletsrace.mixin.GameRendererAccessor gameRendererAccessor = 
+                (com.example.createletsrace.mixin.GameRendererAccessor) mc.gameRenderer;
+
+            net.minecraft.client.Camera customCamera = mc.gameRenderer.getMainCamera();
+            float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
+
+            // Explicitly setup camera position tracking for the target entity
+            customCamera.setup(mc.level, target, !mc.options.getCameraType().isFirstPerson(), false, partialTick);
+
+            // Safely invoke private methods via your accessor
+            double fov = gameRendererAccessor.invokeGetFov(customCamera, partialTick, true);
+            org.joml.Matrix4f projectionMatrix = mc.gameRenderer.getProjectionMatrix((float) fov);
+
+            // Build view matrix using look and up vectors
+            org.joml.Matrix4f modelViewMatrix = new org.joml.Matrix4f().lookAt(
+                new org.joml.Vector3f(), 
+                customCamera.getLookVector(), 
+                customCamera.getUpVector()
+            );
+
+            // Instantiate and bind the custom culling frustum
+            net.minecraft.client.renderer.culling.Frustum targetFrustum = new net.minecraft.client.renderer.culling.Frustum(modelViewMatrix, projectionMatrix);
+            targetFrustum.prepare(customCamera.getPosition().x, customCamera.getPosition().y, customCamera.getPosition().z);
+
+            accessor.setCullingFrustum(targetFrustum);
+            // --------------------------------------------------------
 
             renderer.renderLevel(deltaTracker);
         }
@@ -175,5 +211,9 @@ public class SplitScreenManager {
             GlStateManager._colorMask(true, true, true, true);
         }
 
+        RenderSystem.viewport(0, 0, originalWidth, originalHeight);
+        mc.getMainRenderTarget().bindWrite(true);
+        mc.cameraEntity = originalEntity;
+        
     }
 }

@@ -5,6 +5,10 @@ import java.util.List;
 
 import org.lwjgl.glfw.GLFW;
 
+import com.example.createletsrace.racing.GameInstance;
+import com.example.createletsrace.racing.GameInstanceClient;
+import com.example.createletsrace.racing.PlayerRoster;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
@@ -32,7 +36,8 @@ public class CreateLetsRaceClient {
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
     }
 
-    public static RacerRoster GlobalClientSideRacerRoster = new RacerRoster();
+    public static PlayerRoster GlobalClientSideRacerRoster = new PlayerRoster();
+    public static GameInstanceClient CurrentClientGameInstance = null;
 
     @SubscribeEvent
     static void onClientSetup(FMLClientSetupEvent event) {
@@ -63,8 +68,9 @@ public class CreateLetsRaceClient {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         // Run your client-side tick code here
-        GLFW.glfwPollEvents(); // Poll for input events (keyboard, mouse, etc.)
-        GlobalClientSideRacerRoster.PollRacerInputs();
+        if(CurrentClientGameInstance != null) {
+            CurrentClientGameInstance.tick();
+        }
     }
 
 }
