@@ -3,19 +3,30 @@ package com.example.createletsrace.racing;
 import java.util.List;
 import java.util.Set;
 
+import org.joml.Quaterniond;
+import org.joml.Quaternionf;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 import com.example.createletsrace.CreateLetsRace;
 import com.example.createletsrace.network.SelectedCartPacket;
 import com.example.createletsrace.network.UpdateGameStatePacket;
+import com.example.createletsrace.racing.game_states.StateInterface;
 import com.example.createletsrace.tracks.RaceTrack;
 import com.simibubi.create.Create;
 
+import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
+import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.ints.IntList;
+import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -74,6 +85,7 @@ public class GameInstance {
     private RaceTrack currentTrack;
 
     private State currentState = State.UNINITIALIZED;
+    private StateInterface stateImpl;
 
     public GameInstance(Level world) {
         this.world = world;
@@ -127,19 +139,32 @@ public class GameInstance {
         }
     }
 
+    public StateInterface getStateImplementation()
+    {
+        return stateImpl;
+    }
+
+    public void setStateImplmentation(StateInterface state)
+    {
+        stateImpl = state;
+    }
+
     public void initCartSelection()
     {
         var cartRoster = CreateLetsRace.CART_ROSTERS.get(world);
 
         for(var racer : players.getRacers())
         {
-            cartRoster.initPlayerSelection(racer.getRacerId());
-
-            var selectedCart = cartRoster.getPlayerSelection(racer.getRacerId());
-            var rider = selectedCart.getRider();
-            if(racer.getInvolvedPlayer() instanceof ServerPlayer serverPlayer && rider != null)
+            if(cartRoster.getPlayerSelection(racer.getRacerId()) == null)
             {
-                PacketDistributor.sendToPlayer(serverPlayer, new SelectedCartPacket(racer.getRacerId(), rider.getId()));
+                cartRoster.initPlayerSelection(racer.getRacerId());
+                var selectedCart = cartRoster.getPlayerSelection(racer.getRacerId());
+                var rider = selectedCart.getRider();
+
+                if(racer.getInvolvedPlayer() instanceof ServerPlayer serverPlayer && rider != null)
+                {
+                    PacketDistributor.sendToPlayer(serverPlayer, new SelectedCartPacket(racer.getRacerId(), rider.getId()));
+                }
             }
         }
     }
@@ -160,6 +185,11 @@ public class GameInstance {
         track.setOccupied(true);
     }
 
+    public RaceTrack getCurrenTrack()
+    {
+        return this.currentTrack;
+    }
+
     public void SendUpdates()
     {
         LoadChunks();
@@ -167,6 +197,7 @@ public class GameInstance {
     }
 
     private Set<ChunkPos> trackedChunks = new HashSet<>();
+    private Map<UUID, Set<ChunkPos>> streamedChunks = new HashMap<>();
 
     private void LoadChunks()
     {
@@ -204,7 +235,27 @@ public class GameInstance {
              
         if(world instanceof ServerLevel serverLevel)
         {
-            var newChunks = currentChunks;
+            int requiredViewDistance = serverLevel.getServer().getPlayerList().getViewDistance();
+            for(var player : CreateLetsRace.GAME_INSTANCES.keySet())
+            {
+                if(player instanceof ServerPlayer serverPlayer)
+                {
+                    ChunkPos playerChunk = new ChunkPos(SectionPos.blockToSectionCoord(serverPlayer.position().x()), SectionPos.blockToSectionCoord(serverPlayer.position().z()));
+                    for(var center : centerChunks)
+                    {
+                        int distance = Math.max(
+                            Math.abs(playerChunk.x - center.x),
+                            Math.abs(playerChunk.z - center.z)
+                        );
+                        requiredViewDistance = Math.max(requiredViewDistance, distance + 13);
+                    }
+                }
+            }
+            if (serverLevel.getServer().getPlayerList().getViewDistance() < requiredViewDistance) {
+                // serverLevel.getServer().getPlayerList().setViewDistance(requiredViewDistance);
+            }
+
+            var newChunks = new HashSet<>(currentChunks);
             newChunks.removeAll(trackedChunks);
 
             var staleChunks = new HashSet<>(trackedChunks);
@@ -236,15 +287,37 @@ public class GameInstance {
             {
                 if(player instanceof ServerPlayer serverPlayer)
                 {
+                    Set<ChunkPos> sentChunks = streamedChunks.computeIfAbsent(
+                        serverPlayer.getUUID(), uuid -> new HashSet<>()
+                    );
+                    Set<ChunkPos> playerNewChunks = new HashSet<>(currentChunks);
+                    playerNewChunks.removeAll(sentChunks);
+
+                    ChunkPos chunk1 = null;
+                    ChunkPos chunk2 = null;
                     for(var center : centerChunks)
                     {
                         serverPlayer.connection.send(new ClientboundSetChunkCacheCenterPacket(center.x, center.z));
+
+                        if(chunk1 == null)
+                        {
+                            chunk1 = center;
+                            continue;
+                        }
+
+                        if(chunk2 == null)
+                        {
+                            chunk2 = center;
+                        }
                     }
                     
-                    for(var chunk : newChunks)
+                    for(var chunk : playerNewChunks)
                     {
                         serverPlayer.connection.chunkSender.markChunkPendingToSend(serverLevel.getChunk(chunk.x, chunk.z));
                     }
+
+                    sentChunks.addAll(playerNewChunks);
+                    sentChunks.retainAll(currentChunks);
                 }
             }
         }
@@ -278,7 +351,7 @@ public class GameInstance {
             }
         }
 
-        var newEntities = currentEntities;
+        var newEntities = new HashSet<>(currentEntities);
         newEntities.removeAll(trackedEntities);
 
         var staleEntities = new HashSet<>(trackedEntities);
@@ -331,8 +404,84 @@ public class GameInstance {
         trackedEntities = currentEntities;
     }
 
+    public void TeleportCarts()
+    {
+        var firstCheckpoint = currentTrack.getFirstCheckpoint();
+        var centerPos = firstCheckpoint.getCenter();
+        var yawRotation = firstCheckpoint.getRotation();
+
+        int idx = 0;
+        for(var racer : players.getRacers())
+        {
+            var cartSublevel = racer.getRaceCart().getSubLevel();
+
+            if(cartSublevel instanceof ServerSubLevel serverSublevel)
+            {
+                ServerSubLevelContainer container =
+                    SubLevelContainer.getContainer(serverSublevel.getLevel());
+
+                if (container == null || serverSublevel.isRemoved()) {
+                    CreateLetsRace.LOGGER.warn(
+                        "Cannot respawn cart {}: physics container is unavailable.",
+                        racer.getRaceCart().getCartId()
+                    );
+                    return;
+                }
+
+                var newBlockPos = centerPos.relative(Direction.fromYRot(yawRotation), ((idx / 4) * -5) - 5);
+
+                int sidewaysOffset = (((idx) / 2) * 5) + 5;
+
+                if(idx % 2 == 0)
+                {
+                    sidewaysOffset *= -1;
+                }
+
+                newBlockPos = newBlockPos.relative(Direction.fromYRot(yawRotation - 90), sidewaysOffset);
+
+                var pose = serverSublevel.logicalPose();
+                pose.position().x = newBlockPos.getX();
+                pose.position().y = newBlockPos.getY() + 1;
+                pose.position().z = newBlockPos.getZ();
+
+                float yawRad = (float) Math.toRadians(yawRotation + 180);
+                float pitchRad = (float) Math.toRadians(0);
+
+                // Create the quaternion and apply YXZ rotation order (Yaw then Pitch)
+                Quaterniond quaternion = new Quaterniond();
+                quaternion.rotationYXZ(yawRad, pitchRad, 0.0f);
+
+                pose.orientation().w = quaternion.w;
+                pose.orientation().x = quaternion.x;
+                pose.orientation().y = quaternion.y;
+                pose.orientation().z = quaternion.z;
+
+                PhysicsPipeline pipeline = container.physicsSystem().getPipeline();
+
+                // Move the actual physics body, not only the logical pose.
+                pipeline.teleport(
+                    serverSublevel,
+                    pose.position(),
+                    pose.orientation()
+                );
+                pipeline.resetVelocity(serverSublevel);
+                pipeline.wakeUp(serverSublevel);
+
+                serverSublevel.updateBoundingBox();
+
+                // Force a fresh pose update to tracking clients.
+                serverSublevel.lastNetworkedPose()
+                    .position()
+                    .add(0.0, 1.0E7, 0.0);
+
+                idx++;
+
+            }
+        }
+        
+    }
+
     public void tick() {
-        // Client-side tick logic for the game instance
         switch (currentState) {
             case UNINITIALIZED:
                 break;
@@ -344,6 +493,10 @@ public class GameInstance {
                 break;
             case RACING:
                 SendUpdates();
+                if(stateImpl != null)
+                {
+                    stateImpl.tick();
+                }
                 break;
         }
     }

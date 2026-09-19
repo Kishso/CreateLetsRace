@@ -3,11 +3,15 @@ package com.example.createletsrace.network;
 import com.example.createletsrace.CreateLetsRace;
 import com.example.createletsrace.controller.ControllerInput;
 import com.example.createletsrace.racing.GameInstance;
+import com.example.createletsrace.racing.game_states.RacingState;
 
 import io.netty.buffer.ByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -33,8 +37,6 @@ public record ControllerInputPacket(String racerId, ControllerInput input, byte 
     public static void handle(ControllerInputPacket payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             // Safe to use server and player data here
-            CreateLetsRace.LOGGER.info("Received ControllerInputPacket from player: " + context.player().getName().getString() + " for racerId: " + payload.racerId() + " input: " + payload.input() + " value: " + payload.value());
-
             var gameInstance = CreateLetsRace.GAME_INSTANCES.get(context.player());
             if (gameInstance != null) {
                 switch (gameInstance.getCurrentState()) {
@@ -43,6 +45,14 @@ public record ControllerInputPacket(String racerId, ControllerInput input, byte 
                         if(racer != null && racer.isHost() && payload.input() == ControllerInput.Select && payload.value() == 1) {
                             gameInstance.initCartSelection();
                             gameInstance.setCurrentState(GameInstance.State.CART_SELECTION);
+
+                            if(context.player() instanceof ServerPlayer serverPlayer)
+                            {
+                                // Display message
+                                serverPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 20));
+                                // Send the main title component
+                                serverPlayer.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Select Carts!")));
+                            }
                         }
                     }
                     case CART_SELECTION -> 
@@ -91,6 +101,14 @@ public record ControllerInputPacket(String racerId, ControllerInput input, byte 
                                         {
                                             var cartRoster = CreateLetsRace.CART_ROSTERS.get(gameInstance.getWorld());
                                             racer.selectRaceCart(cartRoster.getPlayerSelection(payload.racerId()));
+
+                                            if(context.player() instanceof ServerPlayer serverPlayer)
+                                            {
+                                                // Display message
+                                                serverPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 20));
+                                                // Send the main title component
+                                                serverPlayer.connection.send(new ClientboundSetTitleTextPacket(Component.literal(payload.racerId() + " has selected Cart " + cartRoster.getPlayerSelection(payload.racerId()).getCartId())));
+                                            }
                                         }
                                         else if(racer.isHost())
                                         {
@@ -107,6 +125,14 @@ public record ControllerInputPacket(String racerId, ControllerInput input, byte 
                                                     player.getRaceCart().InitRedstoneLinks();
                                                 }
                                                 gameInstance.setCurrentState(GameInstance.State.TRACK_SELECTION);
+
+                                                if(context.player() instanceof ServerPlayer serverPlayer)
+                                                {
+                                                    // Display message
+                                                    serverPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 20));
+                                                    // Send the main title component
+                                                    serverPlayer.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Select Track!")));
+                                                }
                                             }
                                         }
                                     }
@@ -114,9 +140,16 @@ public record ControllerInputPacket(String racerId, ControllerInput input, byte 
                                 }
                                 case ControllerInput.Back:
                                 {
-                                    if(payload.value() == 1 && racer.hasSelectedRaceCart())
+                                    if(payload.value() == 1)
                                     {
-                                        racer.deselectRaceCart();
+                                        if(racer.hasSelectedRaceCart())
+                                        {
+                                            racer.deselectRaceCart();
+                                        }
+                                        else if(racer.isHost())
+                                        {
+                                            gameInstance.setCurrentState(GameInstance.State.WAITING_FOR_PLAYERS);
+                                        }
                                     }
                                     break;
                                 }
@@ -152,24 +185,49 @@ public record ControllerInputPacket(String racerId, ControllerInput input, byte 
                                 }
                                 break;
                             case ControllerInput.Select:
-                                var racer = gameInstance.getPlayerRoster().getRacer(payload.racerId());
-                                if(payload.value() == 1 && racer.isHost())
                                 {
-                                    var raceTrack = trackRoster.getRaceTrack(gameInstance.getCurrentTrackIndex());
-                                    if(raceTrack != null && !raceTrack.isOccupied())
+                                    var racer = gameInstance.getPlayerRoster().getRacer(payload.racerId());
+                                    if(payload.value() == 1 && racer.isHost())
                                     {
-                                        CreateLetsRace.LOGGER.info("Selected Track {}", raceTrack.getTrackName());
-                                        gameInstance.setCurrentTrack(raceTrack);
-                                        gameInstance.setCurrentState(GameInstance.State.RACING);
+                                        var raceTrack = trackRoster.getRaceTrack(gameInstance.getCurrentTrackIndex());
+                                        if(raceTrack != null && !raceTrack.isOccupied())
+                                        {
+                                            CreateLetsRace.LOGGER.info("Selected Track {}", raceTrack.getTrackName());
+                                            gameInstance.setCurrentTrack(raceTrack);
+                                            gameInstance.setCurrentState(GameInstance.State.RACING);
+
+                                            gameInstance.setStateImplmentation(new RacingState(gameInstance, raceTrack));
+
+                                            gameInstance.TeleportCarts();
+
+                                            if(context.player() instanceof ServerPlayer serverPlayer)
+                                            {
+                                                // Display message
+                                                serverPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 20));
+                                                // Send the main title component
+                                                serverPlayer.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Track " + raceTrack.getTrackName() + " selected! Begin Race!")));
+                                            }
+                                        }
+                                    }
+                                }
+                                break;
+                            case ControllerInput.Back:
+                                {
+                                    var racer = gameInstance.getPlayerRoster().getRacer(payload.racerId());
+                                    if(payload.value() == 1 && racer.isHost())
+                                    {
+                                        gameInstance.setCurrentState(GameInstance.State.CART_SELECTION);
                                     }
                                 }
                                 break;
                         }
                     }
                     case RACING -> {
-                        var racer = gameInstance.getPlayerRoster().getRacer(payload.racerId());
-                        racer.getRaceCart().MapInput(payload.input(), payload.value());
-                        break;
+                        var state = gameInstance.getStateImplementation();
+                        if(state != null)
+                        {
+                            state.handleInput(payload, context);
+                        }
                     }
                     default -> {
                         CreateLetsRace.LOGGER.warn("Received ControllerInputPacket while not in RACING state. Current state: " + gameInstance.getCurrentState());

@@ -73,8 +73,9 @@ public class TrackRoster extends SavedData{
             {
                 var checkpointTag = new CompoundTag();
 
-                checkpointTag.put("point_one", NbtUtils.writeBlockPos(checkpoint.getPointOne()));
-                checkpointTag.put("point_two", NbtUtils.writeBlockPos(checkpoint.getPointTwo()));
+                checkpointTag.put("center_pos", NbtUtils.writeBlockPos(checkpoint.getCenter()));
+                checkpointTag.putFloat("facing_rotation", checkpoint.getRotation());
+                checkpointTag.putInt("width", checkpoint.getWidth());
 
                 checkpointList.add(checkpointTag);
             }
@@ -105,12 +106,13 @@ public class TrackRoster extends SavedData{
             for(int checkpointIdx = 0; checkpointIdx < checkpointsListTag.size(); checkpointIdx++)
             {
                 CompoundTag checkpointTag = checkpointsListTag.getCompound(checkpointIdx);
-                var blockPosOne = NbtUtils.readBlockPos(checkpointTag, "point_one");
-                var blockPosTwo = NbtUtils.readBlockPos(checkpointTag, "point_two");
+                var centerPos = NbtUtils.readBlockPos(checkpointTag, "center_pos");
+                var rotation = checkpointTag.getFloat( "facing_rotation");
+                var width = checkpointTag.getInt("width");
 
-                if(blockPosOne.isPresent() && blockPosTwo.isPresent())
+                if(centerPos.isPresent())
                 {
-                    newTrack.addCheckPoint(new Checkpoint(blockPosOne.get(), blockPosTwo.get()));
+                    newTrack.addCheckPoint(new Checkpoint(centerPos.get(), rotation, width));
                 }
             }
             data.addTrack(newTrack);

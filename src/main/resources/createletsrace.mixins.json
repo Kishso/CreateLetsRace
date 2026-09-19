@@ -7,15 +7,14 @@
     "GameRendererAccessor",
     "ClientLevelMixin",
     "SubLevelTrackingSystemMixin",
+    "LevelRendererMixin",
     "LevelRendererAccessor",
     "ChunkMapAccessor",
     "TrackedEntityAccessor",
-    "ClientChunkCacheMixin"
+    "ClientChunkCacheMixin",
+    "ClientChunkCacheInvoker"
   ],
   "injectors": {
     "defaultRequire": 1
-  },
-  "overwrites": {
-    "requireAnnotations": true
   }
 }

@@ -51,14 +51,6 @@ public record StartRacePacket(List<Integer> localRacersIds) implements CustomPac
                     var entity = level.getEntity(entityId);
                     if (entity != null) {
                         entities.add(entity);
-
-                        var vehicle = entity.getVehicle();
-                        if(vehicle != null)
-                        {
-                            // var clientSublevel = Sable.HELPER.getContainingClient(vehicle);
-                            // clientSublevel.logicalPose().scale().set(0.5, 0.5, 0.5);
-                            
-                        }
                     }
                 }
             }

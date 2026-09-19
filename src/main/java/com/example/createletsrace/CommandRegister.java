@@ -10,12 +10,15 @@ import com.example.createletsrace.racing.RaceCart;
 import com.example.createletsrace.tracks.Checkpoint;
 import com.example.createletsrace.tracks.RaceTrack;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.FloatArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 
 import dev.ryanhcode.sable.api.command.SubLevelArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.arguments.coordinates.RotationArgument;
 import net.minecraft.commands.arguments.item.ItemArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -94,8 +97,9 @@ public class CommandRegister {
         dispatcher.register(
             Commands.literal("addCheckpoint")
             .then(Commands.argument("trackName", StringArgumentType.string())
-            .then(Commands.argument("positionOne", BlockPosArgument.blockPos())
-            .then(Commands.argument("positionTwo", BlockPosArgument.blockPos())
+            .then(Commands.argument("centerPos", BlockPosArgument.blockPos())
+            .then(Commands.argument("rotation", RotationArgument.rotation())
+            .then(Commands.argument("width", IntegerArgumentType.integer())
             .executes(context -> {
                 var trackRoster = CreateLetsRace.TRACK_ROSTERS.get(context.getSource().getLevel());
                 if(trackRoster == null)
@@ -111,14 +115,15 @@ public class CommandRegister {
 
                 track.addCheckPoint(
                     new Checkpoint(
-                        BlockPosArgument.getBlockPos(context, "positionOne"),
-                        BlockPosArgument.getBlockPos(context, "positionTwo")
+                        BlockPosArgument.getBlockPos(context, "centerPos"),
+                        RotationArgument.getRotation(context, "rotation").getRotation(context.getSource()).y,
+                        IntegerArgumentType.getInteger(context, "width")
                         )
                     );
                 trackRoster.markDirty();
                 context.getSource().sendSuccess(() -> Component.literal("Checkpoint added!"), true);
                 return 1;
-            }))))
+            })))))
         );
 
         dispatcher.register(

@@ -1,13 +1,9 @@
 package com.example.createletsrace.network;
 
-import java.util.ArrayList;
-
 import com.example.createletsrace.CreateLetsRace;
 import com.example.createletsrace.CreateLetsRaceClient;
-import com.example.createletsrace.render.SplitScreenManager;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;

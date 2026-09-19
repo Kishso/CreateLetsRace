@@ -214,9 +214,10 @@ public class RaceCart{
                 Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(currentLevel, redstoneLinkBrake);
                 break;
             case ControllerInput.JoystickX:
-                redstoneLinkTurnLeft.setReceivedStrength((value < -50) ? 15 : 0);
+                var redstoneStrength = Math.abs(Math.round((value / 100.0f) * 15));
+                redstoneLinkTurnLeft.setReceivedStrength((value < 0) ? redstoneStrength : 0);
                 Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(currentLevel, redstoneLinkTurnLeft);
-                redstoneLinkTurnRight.setReceivedStrength((value > 50)? 15 : 0);
+                redstoneLinkTurnRight.setReceivedStrength((value >= 0)? redstoneStrength : 0);
                 Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(currentLevel, redstoneLinkTurnRight);
                 break;
             case ControllerInput.Respawn:

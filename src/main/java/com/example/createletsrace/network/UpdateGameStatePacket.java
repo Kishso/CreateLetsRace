@@ -6,14 +6,12 @@ import java.util.List;
 import com.example.createletsrace.CreateLetsRace;
 import com.example.createletsrace.CreateLetsRaceClient;
 import com.example.createletsrace.racing.GameInstance;
-import com.example.createletsrace.racing.RaceCart;
-import com.example.createletsrace.racing.RaceCartInputs;
+import com.example.createletsrace.render.RacingScreen;
 import com.example.createletsrace.render.SplitScreenManager;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -57,6 +55,12 @@ public record UpdateGameStatePacket(GameInstance.State state) implements CustomP
 
             switch(payload.state())
             {
+                case TRACK_SELECTION:
+                    if(SplitScreenManager.isActive())
+                    {
+                        SplitScreenManager.stop();
+                    }
+                    break;
                 case RACING:
                     {
                         var mc = Minecraft.getInstance();
@@ -74,6 +78,8 @@ public record UpdateGameStatePacket(GameInstance.State state) implements CustomP
                         }
                         SplitScreenManager.setTrackedEntities(entities);
                         SplitScreenManager.start();
+
+                        Minecraft.getInstance().setScreen(new RacingScreen(Component.literal("My Custom Menu")));
                     }
                     break;
             }

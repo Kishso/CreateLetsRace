@@ -20,14 +20,14 @@ public class ClientLevelMixin {
 
         for (Entity trackedEntity : SplitScreenManager.getTrackedEntities()) {
             if (trackedEntity.getId() == entityId) {
-                CreateLetsRace.LOGGER.info("Protecting entity: {}", trackedEntity);
+                // CreateLetsRace.LOGGER.info("Protecting entity: {}", trackedEntity);
                 ci.cancel();
                 return;
             }
 
             Entity target = ((ClientLevel) (Object) this).getEntity(entityId);
             if(target != null && target.distanceToSqr(trackedEntity) < 64 * 64) {
-                CreateLetsRace.LOGGER.info("Protecting nearby entity: {} (distance: {})", target, target.distanceToSqr(trackedEntity));
+                // CreateLetsRace.LOGGER.info("Protecting nearby entity: {} (distance: {})", target, target.distanceToSqr(trackedEntity));
                 ci.cancel();
                 return;
             }

@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 public class RaceTrack {
 
     private String trackName;
+
     private LinkedHashSet<Checkpoint> checkpoints;
 
     boolean isOccupied;
@@ -44,6 +45,11 @@ public class RaceTrack {
     public Collection<Checkpoint> getCheckpoints()
     {
         return checkpoints;
+    }
+
+    public Checkpoint getFirstCheckpoint()
+    {
+        return checkpoints.getFirst();
     }
 
     public boolean isOccupied()

@@ -5,9 +5,12 @@ import com.example.createletsrace.racing.GameInstance;
 import com.example.createletsrace.racing.Racer;
 
 import io.netty.buffer.ByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -52,6 +55,11 @@ public record NewPlayerRequestPacket(int joystickId) implements CustomPacketPayl
                     playerRoster.addRacer(newRacer);
                     // Send a response back to the client indicating success
                     PacketDistributor.sendToPlayer(serverPlayer, new NewPlayerResponsePacket(payload.joystickId(), true, newRacerId));
+                    
+                    // Display message
+                    serverPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 20));
+                    // Send the main title component
+                    serverPlayer.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Player "+ newRacerId +" joined!" )));
                 }
                 else
                 {
