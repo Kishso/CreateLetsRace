@@ -9,7 +9,7 @@ import net.minecraft.world.entity.Entity;
 public class RacingScreen extends Screen{
 
 
-    private Entity driver;
+    private Entity passenger;
 
     private int viewWidth;
     private int viewHeight;
@@ -17,24 +17,27 @@ public class RacingScreen extends Screen{
     private int viewWidthOffset;
     private int viewHeightOffset;
 
-    public RacingScreen(Component title, Entity driver, int viewWidth int viewHeight, int viewWidthOffset, int viewHeightOffset) {
+    public RacingScreen(Component title, Entity passenger, int viewWidth, int viewHeight, int viewWidthOffset, int viewHeightOffset) {
         super(title);
 
+        this.passenger = passenger;
+
+        this.viewWidth = viewWidth;
+        this.viewHeight = viewHeight;
+
+        this.viewWidthOffset = viewWidthOffset;
+        this.viewHeightOffset = viewHeightOffset;
     }
 
     @Override
     protected void init() {
         super.init();
 
-        // Calculate centered coordinates based on current window size
-        this.leftPos = (this.width - this.imageWidth) / 2;
-        this.topPos = (this.height - this.imageHeight) / 2;
-
         // Add a standard vanilla Button widget centered horizontally
         this.addRenderableWidget(Button.builder(
             Component.literal("Click Me!"), 
             button -> onButtonClicked())
-            .bounds(this.leftPos + 38, this.topPos + 70, 100, 20) // x, y, width, height
+            .bounds(this.viewWidthOffset + 38, this.viewHeightOffset + 70, 100, 20) // x, y, width, height
             .build()
         );
     }
@@ -54,9 +57,6 @@ public class RacingScreen extends Screen{
 
         // 3. Render the widgets (like buttons) and labels
         super.render(guiGraphics, mouseX, mouseY, partialTick);
-
-        // 4. Render an additional string overlay
-        guiGraphics.drawString(this.font, this.title, this.leftPos + 8, this.topPos + 6, 0x404040, false);
     }
 
     @Override

@@ -75,11 +75,13 @@ public record UpdateGameStatePacket(GameInstance.State state) implements CustomP
                                 entities.add(entity);
                                 CreateLetsRace.LOGGER.info("Added Entity to SplitScreenManager: {}", entity.toString());
                             }
+
+                            Minecraft.getInstance().setScreen(new RacingScreen(Component.literal("My Custom Menu"), entity, mc.getWindow().getWidth(), mc.getWindow().getHeight(), 0, 0));
                         }
                         SplitScreenManager.setTrackedEntities(entities);
                         SplitScreenManager.start();
 
-                        Minecraft.getInstance().setScreen(new RacingScreen(Component.literal("My Custom Menu")));
+                        
                     }
                     break;
             }

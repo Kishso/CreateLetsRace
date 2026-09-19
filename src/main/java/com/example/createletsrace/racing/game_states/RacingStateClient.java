@@ -14,7 +14,7 @@ public class RacingStateClient {
     {
         this.gameInstanceClient = gameinstance;
 
-        Minecraft.getInstance().setScreen(new RacingScreen(Component.literal("My Custom Menu")));
+        // Minecraft.getInstance().setScreen(new RacingScreen(Component.literal("My Custom Menu")));
     }
     
 }
