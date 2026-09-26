@@ -1,5 +1,6 @@
 package com.example.createletsrace.tracks;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 
@@ -7,15 +8,18 @@ public class RaceTrack {
 
     private String trackName;
 
-    private LinkedHashSet<Checkpoint> checkpoints;
+    private ArrayList<Checkpoint> checkpoints;
+    private int numLaps;
 
     boolean isOccupied;
 
     public RaceTrack(String name)
     {
         this.trackName = name;
-        checkpoints = new LinkedHashSet<>();
+        checkpoints = new ArrayList<>();
         isOccupied = false;
+
+        numLaps = 3;
     }
 
     public String getTrackName()
@@ -42,6 +46,11 @@ public class RaceTrack {
 
     }
 
+    public int getCheckpointOrderIndex(Checkpoint checkpoint)
+    {
+        return checkpoints.indexOf(checkpoint);
+    }
+
     public Collection<Checkpoint> getCheckpoints()
     {
         return checkpoints;
@@ -50,6 +59,11 @@ public class RaceTrack {
     public Checkpoint getFirstCheckpoint()
     {
         return checkpoints.getFirst();
+    }
+
+    public int getNumLaps()
+    {
+        return numLaps;
     }
 
     public boolean isOccupied()

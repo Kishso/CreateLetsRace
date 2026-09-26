@@ -59,6 +59,7 @@ public record UpdateGameStatePacket(GameInstance.State state) implements CustomP
                     if(SplitScreenManager.isActive())
                     {
                         SplitScreenManager.stop();
+                        Minecraft.getInstance().setScreen(null);
                     }
                     break;
                 case RACING:
@@ -76,8 +77,9 @@ public record UpdateGameStatePacket(GameInstance.State state) implements CustomP
                                 CreateLetsRace.LOGGER.info("Added Entity to SplitScreenManager: {}", entity.toString());
                             }
 
-                            Minecraft.getInstance().setScreen(new RacingScreen(Component.literal("My Custom Menu"), entity, mc.getWindow().getWidth(), mc.getWindow().getHeight(), 0, 0));
                         }
+                        Minecraft.getInstance().setScreen(new RacingScreen(Component.literal("My Custom Menu"), racers.getRacers()));
+
                         SplitScreenManager.setTrackedEntities(entities);
                         SplitScreenManager.start();
 

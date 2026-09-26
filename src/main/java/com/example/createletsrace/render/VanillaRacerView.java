@@ -8,6 +8,7 @@ import dev.ryanhcode.sable.companion.SableCompanion;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.SectionOcclusionGraph;

@@ -252,7 +252,7 @@ public class GameInstance {
                 }
             }
             if (serverLevel.getServer().getPlayerList().getViewDistance() < requiredViewDistance) {
-                // serverLevel.getServer().getPlayerList().setViewDistance(requiredViewDistance);
+                serverLevel.getServer().getPlayerList().setViewDistance(requiredViewDistance);
             }
 
             var newChunks = new HashSet<>(currentChunks);

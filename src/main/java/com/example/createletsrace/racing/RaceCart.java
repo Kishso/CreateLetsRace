@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import org.joml.Quaterniond;
 import org.joml.Vector3d;
 
 import com.example.createletsrace.CreateLetsRace;
@@ -24,6 +25,7 @@ import dev.ryanhcode.sable.companion.SableCompanion;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import it.unimi.dsi.fastutil.ints.IntList;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -101,9 +103,52 @@ public class RaceCart{
         }
     }
 
-    public void SummonDriver()
+    public void teleportSubLevel(Vector3d position, double yawRotation)
     {
+        if(getSubLevel() instanceof ServerSubLevel serverSublevel)
+        {
+            ServerSubLevelContainer container =
+                SubLevelContainer.getContainer(serverSublevel.getLevel());
 
+            if (container == null || serverSublevel.isRemoved()) {
+                return;
+            }
+
+            var pose = serverSublevel.logicalPose();
+            pose.position().x = position.x();
+            pose.position().y = position.y();
+            pose.position().z = position.z();
+
+            float yawRad = (float) Math.toRadians(yawRotation + 180);
+            float pitchRad = (float) Math.toRadians(0);
+
+            // Create the quaternion and apply YXZ rotation order (Yaw then Pitch)
+            Quaterniond quaternion = new Quaterniond();
+            quaternion.rotationYXZ(yawRad, pitchRad, 0.0f);
+
+            pose.orientation().w = quaternion.w;
+            pose.orientation().x = quaternion.x;
+            pose.orientation().y = quaternion.y;
+            pose.orientation().z = quaternion.z;
+
+            PhysicsPipeline pipeline = container.physicsSystem().getPipeline();
+
+            // Move the actual physics body, not only the logical pose.
+            pipeline.teleport(
+                serverSublevel,
+                pose.position(),
+                pose.orientation()
+            );
+            pipeline.resetVelocity(serverSublevel);
+            pipeline.wakeUp(serverSublevel);
+
+            serverSublevel.updateBoundingBox();
+
+            // Force a fresh pose update to tracking clients.
+            serverSublevel.lastNetworkedPose()
+                .position();
+
+        }
     }
 
     private void EnsureSublevelForceLoaded() {
@@ -141,56 +186,6 @@ public class RaceCart{
         }
     }
 
-    public void RespawnCart()
-    {
-        var subLevel = getSubLevel();
-        if (subLevel == null) {
-            CreateLetsRace.LOGGER.warn("Cannot respawn cart {}: sublevel is null.", cartId);
-            return;
-        }
-
-        if(subLevel instanceof ServerSubLevel serverSublevel)
-        {
-            ServerSubLevelContainer container =
-                SubLevelContainer.getContainer(serverSublevel.getLevel());
-
-            if (container == null || serverSublevel.isRemoved()) {
-                CreateLetsRace.LOGGER.warn(
-                    "Cannot respawn cart {}: physics container is unavailable.",
-                    cartId
-                );
-                return;
-            }
-
-            var pose = serverSublevel.logicalPose();
-            pose.position().y += 4.0;
-
-            pose.orientation().identity();
-
-            PhysicsPipeline pipeline = container.physicsSystem().getPipeline();
-
-            // Move the actual physics body, not only the logical pose.
-            pipeline.teleport(
-                serverSublevel,
-                pose.position(),
-                pose.orientation()
-            );
-            pipeline.resetVelocity(serverSublevel);
-            pipeline.wakeUp(serverSublevel);
-
-            serverSublevel.updateBoundingBox();
-
-            // Force a fresh pose update to tracking clients.
-            serverSublevel.lastNetworkedPose()
-                .position()
-                .add(0.0, 1.0E7, 0.0);
-
-        }
-
-        CreateLetsRace.LOGGER.info("Respawned cart {}.", cartId);
-
-    }
-
     public Item getPrimaryFrequencyItem()
     {
         return this.primaryFrequencyItem;
@@ -219,12 +214,6 @@ public class RaceCart{
                 Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(currentLevel, redstoneLinkTurnLeft);
                 redstoneLinkTurnRight.setReceivedStrength((value >= 0)? redstoneStrength : 0);
                 Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(currentLevel, redstoneLinkTurnRight);
-                break;
-            case ControllerInput.Respawn:
-                if(value == 1)
-                {
-                    RespawnCart();
-                }
                 break;
             case ControllerInput.Menu:
                 boolean isPressed = (value == 1);

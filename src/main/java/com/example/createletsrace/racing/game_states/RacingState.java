@@ -2,16 +2,23 @@ package com.example.createletsrace.racing.game_states;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map.Entry;
 import java.util.TreeMap;
 
+import org.checkerframework.checker.units.qual.K;
 import org.joml.Quaterniond;
+import org.joml.Vector3d;
 
 import com.example.createletsrace.CreateLetsRace;
 import com.example.createletsrace.controller.ControllerInput;
 import com.example.createletsrace.network.ControllerInputPacket;
+import com.example.createletsrace.network.UpdatedDriverLapPacket;
+import com.example.createletsrace.network.UpdatedDriverRankingPacket;
 import com.example.createletsrace.racing.GameInstance;
 import com.example.createletsrace.racing.Racer;
 import com.example.createletsrace.tracks.Checkpoint;
@@ -22,6 +29,8 @@ import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 public class RacingState implements StateInterface{
@@ -29,112 +38,90 @@ public class RacingState implements StateInterface{
     private GameInstance gameInstance;
     private RaceTrack raceTrack;
 
-    private HashMap<Racer,Checkpoint> playersLastCheckpoint;
-    private LinkedHashMap<Checkpoint,Collection<Racer>> nextCheckpointBuckets;
     private HashMap<Racer,Integer> rankings;
+    private HashMap<Racer,PlayerPosition> currentPositions;
+
+    private HashMap<Racer,Checkpoint> previousCheckpoints;
+
+    private HashSet<Racer> finishedRacers;
+
+    private record PlayerPosition(RaceTrack track, int currentLap, Checkpoint nextCheckpoint, Vector3d currentPosition) implements Comparable<PlayerPosition>
+    {
+        // Return 1 if greater, -1 if lesser, 0 if equal
+        @Override
+        public int compareTo(PlayerPosition other) {
+
+            if(currentLap != other.currentLap)
+            {
+                return currentLap > other.currentLap? 1 : -1;
+            }
+
+            if(nextCheckpoint != other.nextCheckpoint)
+            {
+                return track.getCheckpointOrderIndex(nextCheckpoint) > 
+                    track.getCheckpointOrderIndex(other.nextCheckpoint)? 1 : -1;
+            }
+
+            // Result to calculating distane
+            return nextCheckpoint.shortestDistanceToLine(currentPosition) < 
+                other.nextCheckpoint.shortestDistanceToLine(other.currentPosition)? 1 : -1;
+        }
+    }
 
     public RacingState(GameInstance currentGame, RaceTrack currentTrack)
     {
         this.gameInstance = currentGame;
         this.raceTrack = currentTrack;
 
-        playersLastCheckpoint = new HashMap<>();
-        nextCheckpointBuckets = new LinkedHashMap<>();
+        currentPositions = new HashMap<>();
         rankings = new HashMap<>();
 
-        initCheckpointBuckets();
+        previousCheckpoints = new HashMap<>();
+
+        finishedRacers = new HashSet<>();
+
+        teleportCartsToStartingLine();
         initPlayerPositions();
 
     }
 
-    private void initPlayerPositions()
+    private void teleportCartsToStartingLine()
     {
         var firstCheckpoint = raceTrack.getFirstCheckpoint();
         var centerPos = firstCheckpoint.getCenter();
         var yawRotation = firstCheckpoint.getRotation();
 
         int idx = 0;
+        int distanceFromLineOffset = -5;
         for(var racer : gameInstance.getPlayerRoster().getRacers())
         {
-            var cartSublevel = racer.getRaceCart().getSubLevel();
+            var cart = racer.getRaceCart();
 
-            if(cartSublevel instanceof ServerSubLevel serverSublevel)
+            var newBlockPos = centerPos.relative(Direction.fromYRot(yawRotation), distanceFromLineOffset);
+            distanceFromLineOffset -= 2;
+
+            int sidewaysOffset = (((idx) / 2) * 5) + 5;
+
+            if(idx % 2 == 0)
             {
-                ServerSubLevelContainer container =
-                    SubLevelContainer.getContainer(serverSublevel.getLevel());
-
-                if (container == null || serverSublevel.isRemoved()) {
-                    CreateLetsRace.LOGGER.warn(
-                        "Cannot respawn cart {}: physics container is unavailable.",
-                        racer.getRaceCart().getCartId()
-                    );
-                    return;
-                }
-
-                var newBlockPos = centerPos.relative(Direction.fromYRot(yawRotation), ((idx / 4) * -5) - 5);
-
-                int sidewaysOffset = (((idx) / 2) * 5) + 5;
-
-                if(idx % 2 == 0)
-                {
-                    sidewaysOffset *= -1;
-                }
-
-                newBlockPos = newBlockPos.relative(Direction.fromYRot(yawRotation - 90), sidewaysOffset);
-
-                var pose = serverSublevel.logicalPose();
-                pose.position().x = newBlockPos.getX();
-                pose.position().y = newBlockPos.getY() + 1;
-                pose.position().z = newBlockPos.getZ();
-
-                float yawRad = (float) Math.toRadians(yawRotation + 180);
-                float pitchRad = (float) Math.toRadians(0);
-
-                // Create the quaternion and apply YXZ rotation order (Yaw then Pitch)
-                Quaterniond quaternion = new Quaterniond();
-                quaternion.rotationYXZ(yawRad, pitchRad, 0.0f);
-
-                pose.orientation().w = quaternion.w;
-                pose.orientation().x = quaternion.x;
-                pose.orientation().y = quaternion.y;
-                pose.orientation().z = quaternion.z;
-
-                PhysicsPipeline pipeline = container.physicsSystem().getPipeline();
-
-                // Move the actual physics body, not only the logical pose.
-                pipeline.teleport(
-                    serverSublevel,
-                    pose.position(),
-                    pose.orientation()
-                );
-                pipeline.resetVelocity(serverSublevel);
-                pipeline.wakeUp(serverSublevel);
-
-                serverSublevel.updateBoundingBox();
-
-                // Force a fresh pose update to tracking clients.
-                serverSublevel.lastNetworkedPose()
-                    .position()
-                    .add(0.0, 1.0E7, 0.0);
-
-                idx++;
-
+                sidewaysOffset *= -1;
             }
+
+            newBlockPos = newBlockPos.relative(Direction.fromYRot(yawRotation - 90), sidewaysOffset);
+            newBlockPos = newBlockPos.offset(0, 2, 0);
+
+            cart.teleportSubLevel(new Vector3d(newBlockPos.getX(), newBlockPos.getY(), newBlockPos.getZ()), yawRotation);
+
+            idx++;
         }
     }
 
-    private void initCheckpointBuckets()
+    private void initPlayerPositions()
     {
-        var checkpoint = raceTrack.getFirstCheckpoint();
-        do
+        for(var racer : gameInstance.getPlayerRoster().getRacers())
         {
-            nextCheckpointBuckets.put(checkpoint, new HashSet<Racer>());
-            checkpoint = checkpoint.getNextCheckpoint();
+            currentPositions.put(racer, new PlayerPosition(raceTrack, 0, raceTrack.getFirstCheckpoint(), racer.getRaceCart().getSubLevel().logicalPose().position()));
         }
-        while(checkpoint != raceTrack.getFirstCheckpoint());
-
-        var firstBucket = nextCheckpointBuckets.get(raceTrack.getFirstCheckpoint());
-        firstBucket.addAll(gameInstance.getPlayerRoster().getRacers());
     }
 
     public void tick()
@@ -142,60 +129,63 @@ public class RacingState implements StateInterface{
         // Update Checkpoints
         for(var racer : gameInstance.getPlayerRoster().getRacers())
         {
-            var nextCheckpoint = raceTrack.getFirstCheckpoint();
-            if(playersLastCheckpoint.containsKey(racer))
+            if(finishedRacers.contains(racer))
             {
-                nextCheckpoint = playersLastCheckpoint.get(racer).getNextCheckpoint();
+                continue;
             }
 
-            if(nextCheckpoint.isWithinBounds(racer.getRaceCart().getSubLevel().logicalPose().position()))
+            var currentPosition = currentPositions.get(racer);
+            var newCartPosition = racer.getRaceCart().getSubLevel().logicalPose().position();
+            if(currentPosition.nextCheckpoint.isWithinBounds(newCartPosition))
             {
-                nextCheckpointBuckets.get(nextCheckpoint).remove(racer);
-                playersLastCheckpoint.put(racer, nextCheckpoint);
-                nextCheckpointBuckets.get(nextCheckpoint.getNextCheckpoint()).add(racer);
-                CreateLetsRace.LOGGER.info("Racer {} crossed checkpoint at pos {}!", racer.getRacerId(), racer.getRaceCart().getSubLevel().logicalPose().position());
+                previousCheckpoints.put(racer, currentPosition.nextCheckpoint);
+                if(currentPosition.nextCheckpoint == raceTrack.getFirstCheckpoint())
+                {
+                    if(currentPosition.currentLap == raceTrack.getNumLaps())
+                    {
+                        currentPositions.remove(racer);
+                        finishedRacers.add(racer);
+                    }
+                    else
+                    {
+                        currentPositions.put(racer, new PlayerPosition(raceTrack, currentPosition.currentLap + 1, currentPosition.nextCheckpoint.getNextCheckpoint(), newCartPosition));
+                        if(racer.getInvolvedPlayer() instanceof ServerPlayer serverPlayer)
+                        {
+                            PacketDistributor.sendToPlayer(serverPlayer, new UpdatedDriverLapPacket(racer.getRacerId(), currentPosition.currentLap + 1));
+                        }
+                    }
+                }
+                else
+                {
+                    currentPositions.put(racer, new PlayerPosition(raceTrack, currentPosition.currentLap, currentPosition.nextCheckpoint.getNextCheckpoint(), newCartPosition));
+                }
             }
         }
 
-        // Update Positions
-        for(var checkpointBucket : nextCheckpointBuckets.sequencedEntrySet())
+        // Update Rankings
+        List<Entry<Racer,PlayerPosition>> list = new ArrayList<>(currentPositions.entrySet());
+        list.sort(Entry.comparingByValue());
+
+        int currentRanking = gameInstance.getPlayerRoster().getPlayerCount();
+        for(var entry : list)
         {
-            // Start with last place
-            var currentRanking = gameInstance.getPlayerRoster().getPlayerCount();
-            var racersInBucket = checkpointBucket.getValue();
-            if(racersInBucket.isEmpty())
+            var racer = entry.getKey();
+            if(!rankings.containsKey(racer) || rankings.get(racer) != currentRanking)
             {
-                continue;
-            }
-
-            if(racersInBucket.size() == 1)
-            {
-                var onlyRacer = racersInBucket.iterator().next();
-                if(rankings.containsKey(onlyRacer) && rankings.get(onlyRacer) != currentRanking)
+                rankings.put(racer, currentRanking);
+                if(racer.getInvolvedPlayer() instanceof ServerPlayer serverPlayer)
                 {
-                    CreateLetsRace.LOGGER.info("Racer {} is now in {}", onlyRacer.getRacerId(), currentRanking);
-                    rankings.put(onlyRacer, currentRanking);
+                    PacketDistributor.sendToPlayer(serverPlayer, new UpdatedDriverRankingPacket(racer.getRacerId(), currentRanking));
                 }
-                currentRanking--;
-                continue;
             }
+            currentRanking--;
+        }
 
-            var playerDistances = new TreeMap<Double,Racer>();
-            for(var racer : racersInBucket)
-            {
-                playerDistances.put(checkpointBucket.getKey().shortestDistanceToLine(racer.getRaceCart().getSubLevel().logicalPose().position()), racer);
-            }
-
-            for(var distance : playerDistances.descendingKeySet())
-            {
-                var racer = playerDistances.get(distance);
-                if(!rankings.containsKey(racer) || rankings.get(racer) != currentRanking)
-                {
-                    CreateLetsRace.LOGGER.info("Racer {} is now in {}", racer.getRacerId(), currentRanking);
-                    rankings.put(racer, currentRanking);
-                }
-                currentRanking--;
-            }
+        // Check if all players finished
+        if(finishedRacers.size() == gameInstance.getPlayerRoster().getPlayerCount())
+        {
+            gameInstance.setCurrentState(GameInstance.State.TRACK_SELECTION);
+            raceTrack.setOccupied(false);
         }
     }
 
@@ -207,7 +197,19 @@ public class RacingState implements StateInterface{
                 if(payload.value() == 1 && racer.isHost())
                 {
                     gameInstance.setCurrentState(GameInstance.State.TRACK_SELECTION);
-                    gameInstance.getCurrenTrack().setOccupied(false);
+                    raceTrack.setOccupied(false);
+                }
+                break;
+            case ControllerInput.Respawn:
+                if(payload.value() == 1)
+                {
+                    var cart = racer.getRaceCart();
+                    if(previousCheckpoints.containsKey(racer))
+                    {
+                        var checkpoint = previousCheckpoints.get(racer);
+                        var pos = checkpoint.getCenter();
+                        cart.teleportSubLevel(new Vector3d(pos.getX(), pos.getY() + 5, pos.getZ()), checkpoint.getRotation());
+                    }
                 }
                 break;
             default:

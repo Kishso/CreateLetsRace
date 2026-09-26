@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import dev.ryanhcode.sable.companion.SableCompanion;
 import dev.ryanhcode.sable.mixinhelpers.camera.new_camera_types.SableCameraTypes;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.SectionOcclusionGraph;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -273,8 +274,13 @@ public class SplitScreenManager {
             rt.bindRead();
             
             // Set viewport to the target region (scaled down)w
-            RenderSystem.viewport(screenX, originalHeight - screenY - segmentHeight, rt.width, rt.height);
-            
+            RenderSystem.viewport(
+                screenX,
+                originalHeight - screenY - segmentHeight,
+                segmentWidth,
+                segmentHeight
+            );
+                        
             // Blit the full-resolution framebuffer scaled to the viewport
             // Copied from blitToScreen but with slight modifications to not alter viewport
             RenderSystem.assertOnRenderThread();
@@ -300,6 +306,13 @@ public class SplitScreenManager {
         
         RenderSystem.viewport(0, 0, originalWidth, originalHeight);
         mc.getMainRenderTarget().bindWrite(true);
+
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+
         mc.cameraEntity = originalEntity;
         
     }

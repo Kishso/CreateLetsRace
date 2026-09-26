@@ -14,6 +14,8 @@ import com.example.createletsrace.network.SelectedCartPacket;
 import com.example.createletsrace.network.StartRacePacket;
 import com.example.createletsrace.network.StopRacePacket;
 import com.example.createletsrace.network.UpdateGameStatePacket;
+import com.example.createletsrace.network.UpdatedDriverLapPacket;
+import com.example.createletsrace.network.UpdatedDriverRankingPacket;
 import com.example.createletsrace.racing.CartRoster;
 import com.example.createletsrace.racing.GameInstance;
 import com.example.createletsrace.racing.PlayerRoster;
@@ -256,5 +258,15 @@ public class CreateLetsRace {
             SelectedCartPacket.TYPE,
             SelectedCartPacket.STREAM_CODEC,
             SelectedCartPacket::handleClient);
+
+        registrar.playToClient(
+            UpdatedDriverRankingPacket.TYPE,
+            UpdatedDriverRankingPacket.STREAM_CODEC,
+            UpdatedDriverRankingPacket::handleClient);
+
+        registrar.playToClient(
+            UpdatedDriverLapPacket.TYPE,
+            UpdatedDriverLapPacket.STREAM_CODEC,
+            UpdatedDriverLapPacket::handleClient);
     }
 }
