@@ -5,9 +5,14 @@ import java.util.HashMap;
 import org.lwjgl.glfw.GLFW;
 
 import com.example.createletsrace.network.ControllerInputPacket;
-import com.example.createletsrace.racing.RaceCartInputs;
 
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
 import net.neoforged.neoforge.network.PacketDistributor;
+
+import dev.ryanhcode.sable.mixinhelpers.camera.new_camera_types.SableCameraTypes;
+
+
 
 public class PlayerController {
 
@@ -73,16 +78,50 @@ public class PlayerController {
                 PacketDistributor.sendToServer(new ControllerInputPacket(racerId, ControllerInput.DpadRight, ControllerListener.GAMEPAD_STATE.buttons(GLFW.GLFW_GAMEPAD_BUTTON_DPAD_RIGHT)));
             }
 
-            var joystickX = (byte)(ControllerListener.GAMEPAD_STATE.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_X) * 100);
-            if(joystickX != inputStates.getOrDefault(ControllerInput.JoystickX, (byte)0)) {
-                inputStates.put(ControllerInput.JoystickX, joystickX);
-                PacketDistributor.sendToServer(new ControllerInputPacket(racerId, ControllerInput.JoystickX, joystickX));
+            var leftJoystickX = (byte)(ControllerListener.GAMEPAD_STATE.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_X) * 100);
+            if(leftJoystickX != inputStates.getOrDefault(ControllerInput.LeftJoystickX, (byte)0)) {
+                inputStates.put(ControllerInput.LeftJoystickX, leftJoystickX);
+                PacketDistributor.sendToServer(new ControllerInputPacket(racerId, ControllerInput.LeftJoystickX, leftJoystickX));
             }
 
-            var joystickY = (byte)(ControllerListener.GAMEPAD_STATE.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_Y) * 100);
-            if(joystickY != inputStates.getOrDefault(ControllerInput.JoystickY, (byte)0)) {
-                inputStates.put(ControllerInput.JoystickY, joystickY);
-                PacketDistributor.sendToServer(new ControllerInputPacket(racerId, ControllerInput.JoystickY, joystickY));
+            var leftJoystickY = (byte)(ControllerListener.GAMEPAD_STATE.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_Y) * 100);
+            if(leftJoystickY != inputStates.getOrDefault(ControllerInput.LeftJoystickY, (byte)0)) {
+                inputStates.put(ControllerInput.LeftJoystickY, leftJoystickY);
+                PacketDistributor.sendToServer(new ControllerInputPacket(racerId, ControllerInput.LeftJoystickY, leftJoystickY));
+            }
+
+            if(ControllerListener.GAMEPAD_STATE.buttons(GLFW.GLFW_GAMEPAD_BUTTON_LEFT_THUMB) != inputStates.getOrDefault(ControllerInput.LeftJoystickPress, (byte)0)) {
+                inputStates.put(ControllerInput.LeftJoystickPress, (byte)ControllerListener.GAMEPAD_STATE.buttons(GLFW.GLFW_GAMEPAD_BUTTON_LEFT_THUMB));
+                PacketDistributor.sendToServer(new ControllerInputPacket(racerId, ControllerInput.LeftJoystickPress, ControllerListener.GAMEPAD_STATE.buttons(GLFW.GLFW_GAMEPAD_BUTTON_LEFT_THUMB)));
+            }
+
+            var rightJoystickX = (byte)(ControllerListener.GAMEPAD_STATE.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_X) * 100);
+            if(rightJoystickX != inputStates.getOrDefault(ControllerInput.RightJoystickX, (byte)0)) {
+                inputStates.put(ControllerInput.RightJoystickX, rightJoystickX);
+                PacketDistributor.sendToServer(new ControllerInputPacket(racerId, ControllerInput.RightJoystickX, rightJoystickX));
+            }
+
+            var rightJoystickY = (byte)(ControllerListener.GAMEPAD_STATE.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_Y) * 100);
+            if(rightJoystickY != inputStates.getOrDefault(ControllerInput.RightJoystickY, (byte)0)) {
+                inputStates.put(ControllerInput.RightJoystickY, rightJoystickY);
+                PacketDistributor.sendToServer(new ControllerInputPacket(racerId, ControllerInput.RightJoystickY, rightJoystickY));
+            }
+
+            if(ControllerListener.GAMEPAD_STATE.buttons(GLFW.GLFW_GAMEPAD_BUTTON_RIGHT_THUMB) != inputStates.getOrDefault(ControllerInput.RightJoystickPress, (byte)0)) {
+                inputStates.put(ControllerInput.RightJoystickPress, (byte)ControllerListener.GAMEPAD_STATE.buttons(GLFW.GLFW_GAMEPAD_BUTTON_RIGHT_THUMB));
+                
+                if(inputStates.get(ControllerInput.RightJoystickPress) == 1)
+                {
+                    var cameraType = Minecraft.getInstance().options.getCameraType();
+                    if(cameraType == CameraType.FIRST_PERSON)
+                        Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                    else if(cameraType == CameraType.THIRD_PERSON_BACK)
+                        Minecraft.getInstance().options.setCameraType(SableCameraTypes.SUB_LEVEL_VIEW);
+                    else if(cameraType == SableCameraTypes.SUB_LEVEL_VIEW)
+                        Minecraft.getInstance().options.setCameraType(CameraType.FIRST_PERSON);
+                    else
+                        Minecraft.getInstance().options.setCameraType(SableCameraTypes.SUB_LEVEL_VIEW);
+                }
             }
 
             if(ControllerListener.GAMEPAD_STATE.buttons(GLFW.GLFW_GAMEPAD_BUTTON_START) != inputStates.getOrDefault(ControllerInput.Menu, (byte)0)) {

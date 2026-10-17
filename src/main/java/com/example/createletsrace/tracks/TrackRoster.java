@@ -5,10 +5,13 @@ import java.util.List;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.HolderLookup.Provider;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
@@ -67,6 +70,7 @@ public class TrackRoster extends SavedData{
         {
             var trackTag = new CompoundTag();
             trackTag.putString("track_name", track.getTrackName());
+            trackTag.putString("track_music", track.getTrackMusic().getRegisteredName());
 
             ListTag checkpointList = new ListTag();
             for(var checkpoint : track.getCheckpoints())
@@ -101,6 +105,13 @@ public class TrackRoster extends SavedData{
         {
             CompoundTag trackTag = trackListTag.getCompound(idx);
             var newTrack = new RaceTrack(trackTag.getString("track_name"));
+
+            var soundLocation = trackTag.getString("track_music");
+            var soundHolder = BuiltInRegistries.SOUND_EVENT.getHolder(ResourceLocation.parse(soundLocation)).orElse(null);
+            if(soundHolder != null)
+            {
+                newTrack.setTrackMusic(soundHolder);
+            }
 
             ListTag checkpointsListTag = trackTag.getList("checkpoints", Tag.TAG_COMPOUND);
             for(int checkpointIdx = 0; checkpointIdx < checkpointsListTag.size(); checkpointIdx++)

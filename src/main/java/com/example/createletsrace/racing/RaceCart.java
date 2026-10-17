@@ -15,6 +15,7 @@ import com.example.createletsrace.controller.ControllerInput;
 import com.example.createletsrace.network.StartRacePacket;
 import com.example.createletsrace.network.StopRacePacket;
 import com.simibubi.create.Create;
+import com.simibubi.create.content.contraptions.actors.seat.SeatBlock;
 import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
 
 import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
@@ -22,18 +23,21 @@ import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.ticket.SubLevelLoadingTicketType;
 import dev.ryanhcode.sable.companion.SableCompanion;
+import dev.ryanhcode.sable.neoforge.mixin.compatibility.create.entity_falls_on_block.SeatBlockMixin;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket;
+import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Unit;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -48,6 +52,8 @@ public class RaceCart{
 
     private Item primaryFrequencyItem = Items.REDSTONE;
 
+    private Racer rider;
+
     private RaceCartRedstoneLink redstoneLinkAccelerate = new RaceCartRedstoneLink();
     private RaceCartRedstoneLink redstoneLinkBrake = new RaceCartRedstoneLink();
     private RaceCartRedstoneLink redstoneLinkTurnLeft = new RaceCartRedstoneLink();
@@ -58,6 +64,8 @@ public class RaceCart{
         this.currentLevel = world;
         this.sublevelId = sublevelId;
         this.primaryFrequencyItem = primaryFrequency;
+        
+        rider = null;
 
         redstoneLinkAccelerate.SetFrequencyItems(primaryFrequencyItem, Items.GREEN_DYE);
         redstoneLinkBrake.SetFrequencyItems(primaryFrequencyItem, Items.RED_DYE);
@@ -85,6 +93,66 @@ public class RaceCart{
             }
         }
         return false;
+    }
+
+    public Racer getRider()
+    {
+        return rider;
+    }
+
+    public void setRider(Racer racer)
+    {
+        rider = racer;
+
+        var riderEntity = racer.getRiderEntity();
+        if(riderEntity == null)
+        {
+            return;
+        }
+
+        var sublevel = getSubLevel();
+        if(sublevel != null)
+        {
+            if(sublevel.getLevel() instanceof ServerLevel serverLevel)
+            {
+                var centerPos = sublevel.getPlot().getCenterBlock();
+                BlockPos seatBlock = centerPos;
+
+                for(int x = -16 ; x < 16; x++)
+                {
+                    for(int y = -16; y < 16; y++)
+                    {
+                        for(int z = -16 ; z < 16; z++)
+                        {
+                            if(com.simibubi.create.AllBlocks.SEATS.contains(serverLevel.getBlockState((centerPos.offset(x, y, z))).getBlock()))
+                            {
+                                if(riderEntity.getVehicle() != null)
+                                {
+                                    riderEntity.stopRiding();
+                                }
+
+                                SeatBlock.sitDown(serverLevel, (centerPos.offset(x, y, z)), riderEntity);
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    public void clearRider()
+    {
+        if(rider != null && rider.hasSelectedRaceCart())
+        {
+            rider.deselectRaceCart();
+        }
+        rider = null;
+    }
+
+    public boolean isOccupied()
+    {
+        return (rider != null);
     }
 
     public void InitRedstoneLinks() {        
@@ -208,7 +276,7 @@ public class RaceCart{
                 redstoneLinkBrake.setReceivedStrength((value == 1) ? 15 : 0);
                 Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(currentLevel, redstoneLinkBrake);
                 break;
-            case ControllerInput.JoystickX:
+            case ControllerInput.LeftJoystickX:
                 var redstoneStrength = Math.abs(Math.round((value / 100.0f) * 15));
                 redstoneLinkTurnLeft.setReceivedStrength((value < 0) ? redstoneStrength : 0);
                 Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(currentLevel, redstoneLinkTurnLeft);
@@ -226,29 +294,39 @@ public class RaceCart{
         }
     }
 
-    public Entity getRider()
+    @Deprecated 
+    public void SetRider(Entity serverEntity)
     {
         var sublevel = getSubLevel();
         if(sublevel != null)
         {
+            
             if(sublevel.getLevel() instanceof ServerLevel serverLevel)
             {
-                var entities = serverLevel.getEntities((Entity) null, sublevel.boundingBox().toMojang(), entity -> {
-                    // Optional: filter entities marked as part of or riding within the sub-level
-                    return true; 
-                });
+                var centerPos = sublevel.getPlot().getCenterBlock();
+                BlockPos seatBlock = centerPos;
 
-                for(var entity : entities)
+                for(int x = -16 ; x < 16; x++)
                 {
-                    if(entity instanceof SeatEntity seatEntity && seatEntity.getFirstPassenger() != null)
+                    for(int y = -16; y < 16; y++)
                     {
-                        return seatEntity.getFirstPassenger();
+                        for(int z = -16 ; z < 16; z++)
+                        {
+                            if(serverLevel.getBlockState((centerPos.offset(x, y, z))).is(com.simibubi.create.AllBlocks.SEATS.get(DyeColor.RED)))
+                            {
+                                SeatBlock.sitDown(serverLevel, (centerPos.offset(x, y, z)), serverEntity);
+                                return;
+                            }
+                        }
                     }
                 }
+                
+                
             }
         }
-        return null;
+        return;
     }
+
 
     private Set<ChunkPos> trackedChunks = new HashSet<>();
 

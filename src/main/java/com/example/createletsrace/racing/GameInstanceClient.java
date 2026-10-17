@@ -71,9 +71,29 @@ public class GameInstanceClient {
     private void checkForNewPlayers() {
         // Logic to check for new players joining the game instance
         var newControllers = ControllerListener.checkNewPlayerControllers();
-        // Process the newly detected controllers
-        for(var controller : newControllers) {
-            // Handle new player controller
+        if(newControllers.isEmpty())
+        {
+            return;
+        }
+
+        if(com.example.createletsrace.Config.ENABLE_MULTIPLE_RACERS_PER_CLIENT.isTrue())
+        {
+            // Process the newly detected controllers
+            for(var controller : newControllers) {
+                // Handle new player controller
+                players.addPendingRacerRequest(controller.getJoystickId(), controller);
+                PacketDistributor.sendToServer(new NewPlayerRequestPacket(controller.getJoystickId()));
+            }
+        }
+        else
+        {
+            if(players.getRacers().size() > 0)
+            {
+                return;
+            }
+            
+            var controller = newControllers.get(0);
+
             players.addPendingRacerRequest(controller.getJoystickId(), controller);
             PacketDistributor.sendToServer(new NewPlayerRequestPacket(controller.getJoystickId()));
         }

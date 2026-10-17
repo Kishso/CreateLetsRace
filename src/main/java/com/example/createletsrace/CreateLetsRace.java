@@ -6,16 +6,7 @@ import java.util.HashSet;
 
 import org.slf4j.Logger;
 
-import com.example.createletsrace.network.ControllerInputPacket;
-import com.example.createletsrace.network.CreateGamePacket;
-import com.example.createletsrace.network.NewPlayerRequestPacket;
-import com.example.createletsrace.network.NewPlayerResponsePacket;
-import com.example.createletsrace.network.SelectedCartPacket;
-import com.example.createletsrace.network.StartRacePacket;
-import com.example.createletsrace.network.StopRacePacket;
-import com.example.createletsrace.network.UpdateGameStatePacket;
-import com.example.createletsrace.network.UpdatedDriverLapPacket;
-import com.example.createletsrace.network.UpdatedDriverRankingPacket;
+import com.example.createletsrace.network.*;
 import com.example.createletsrace.racing.CartRoster;
 import com.example.createletsrace.racing.GameInstance;
 import com.example.createletsrace.racing.PlayerRoster;
@@ -134,14 +125,6 @@ public class CreateLetsRace {
     private void commonSetup(FMLCommonSetupEvent event) {
         // Some common setup code
         LOGGER.info("HELLO FROM COMMON SETUP");
-
-        if (Config.LOG_DIRT_BLOCK.getAsBoolean()) {
-            LOGGER.info("DIRT BLOCK >> {}", BuiltInRegistries.BLOCK.getKey(Blocks.DIRT));
-        }
-
-        LOGGER.info("{}{}", Config.MAGIC_NUMBER_INTRODUCTION.get(), Config.MAGIC_NUMBER.getAsInt());
-
-        Config.ITEM_STRINGS.get().forEach((item) -> LOGGER.info("ITEM >> {}", item));
     }
 
     // Add the example block item to the building blocks tab
@@ -237,9 +220,17 @@ public class CreateLetsRace {
         registrar.playBidirectional(
             UpdateGameStatePacket.TYPE,
             UpdateGameStatePacket.STREAM_CODEC,
-            new DirectionalPayloadHandler<>(
-                UpdateGameStatePacket::handleClient, 
-                UpdateGameStatePacket::handle)
+            (payload, context) ->
+            {
+                if(context.flow().isClientbound())
+                {
+                    UpdateGameStatePacketClient.handleClient(payload, context);
+                }
+                else
+                {
+                    UpdateGameStatePacket.handle(payload, context);
+                }
+            }
         );
 
         registrar.playToServer(
@@ -255,9 +246,9 @@ public class CreateLetsRace {
         );
 
         registrar.playToClient(
-            SelectedCartPacket.TYPE,
-            SelectedCartPacket.STREAM_CODEC,
-            SelectedCartPacket::handleClient);
+            NotifyPacket.TYPE,
+            NotifyPacket.STREAM_CODEC,
+            NotifyPacket::handleClient);
 
         registrar.playToClient(
             UpdatedDriverRankingPacket.TYPE,

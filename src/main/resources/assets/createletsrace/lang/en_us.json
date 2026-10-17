@@ -9,5 +9,6 @@
   "createletsrace.configuration.items": "Item List",
   "createletsrace.configuration.logDirtBlock": "Log Dirt Block",
   "createletsrace.configuration.magicNumberIntroduction": "Magic Number Text",
-  "createletsrace.configuration.magicNumber": "Magic Number"
+  "createletsrace.configuration.magicNumber": "Magic Number",
+  "createletsrace.configuration.multipleRacersPerClient": "Allow Multiple Racers Per Client"
 }

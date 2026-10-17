@@ -46,8 +46,12 @@ public record NewPlayerRequestPacket(int joystickId) implements CustomPacketPayl
                 if(playerCount < GameInstance.MAX_PLAYERS && 
                     playerCount < CreateLetsRace.CART_ROSTERS.get(gameInstance.getWorld()).getCartCount())
                 {
+                    String newRacerId = context.player().getName().getString();
+                    if(com.example.createletsrace.Config.ENABLE_MULTIPLE_RACERS_PER_CLIENT.isTrue())
+                    {
+                        newRacerId = "racer_" + (playerCount + 1);
+                    }
                     // Add the new player to the game
-                    String newRacerId = "racer_" + (playerCount + 1);
                     var newRacer = new Racer(newRacerId, serverPlayer);
                     if(playerRoster.getPlayerCount() == 0) {
                         newRacer.markAsHost();
@@ -56,10 +60,14 @@ public record NewPlayerRequestPacket(int joystickId) implements CustomPacketPayl
                     // Send a response back to the client indicating success
                     PacketDistributor.sendToPlayer(serverPlayer, new NewPlayerResponsePacket(payload.joystickId(), true, newRacerId));
                     
-                    // Display message
-                    serverPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 20));
-                    // Send the main title component
-                    serverPlayer.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Player "+ newRacerId +" joined!" )));
+                    for(var player : gameInstance.getInvolvedClients())
+                    {
+                        if(player instanceof ServerPlayer splayer)
+                        {
+                            PacketDistributor.sendToPlayer(splayer, 
+                                new NotifyPacket("New Player", "Player "+ newRacerId +" joined the race!"));
+                        }
+                    }
                 }
                 else
                 {

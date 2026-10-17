@@ -4,21 +4,18 @@ import java.util.List;
 import java.util.Set;
 
 import org.joml.Quaterniond;
-import org.joml.Quaternionf;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 import com.example.createletsrace.CreateLetsRace;
-import com.example.createletsrace.network.SelectedCartPacket;
 import com.example.createletsrace.network.UpdateGameStatePacket;
 import com.example.createletsrace.racing.game_states.StateInterface;
 import com.example.createletsrace.tracks.RaceTrack;
-import com.simibubi.create.Create;
 
 import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
@@ -79,9 +76,10 @@ public class GameInstance {
     private PlayerRoster players;
     private List<Player> involvedClients;
 
+    private List<RaceCart> selectedRaceCarts;
+
     private Level world;
 
-    private int currentTrackIndex;
     private RaceTrack currentTrack;
 
     private State currentState = State.UNINITIALIZED;
@@ -92,7 +90,8 @@ public class GameInstance {
         players = new PlayerRoster();
         involvedClients = new ArrayList<>();
 
-        currentTrackIndex = 0;
+        selectedRaceCarts = new ArrayList<>();
+
         currentTrack = null;
     }
 
@@ -110,10 +109,6 @@ public class GameInstance {
 
     public PlayerRoster getPlayerRoster() {
         return players;
-    }
-
-    public void StartRace() {
-        // players.getServerSideRacers().forEach(racer -> racer.StartRace(world));
     }
 
     public State getCurrentState() {
@@ -149,34 +144,14 @@ public class GameInstance {
         stateImpl = state;
     }
 
-    public void initCartSelection()
+    public void setRaceCartSelections(Collection<RaceCart> carts)
     {
-        var cartRoster = CreateLetsRace.CART_ROSTERS.get(world);
-
-        for(var racer : players.getRacers())
-        {
-            if(cartRoster.getPlayerSelection(racer.getRacerId()) == null)
-            {
-                cartRoster.initPlayerSelection(racer.getRacerId());
-                var selectedCart = cartRoster.getPlayerSelection(racer.getRacerId());
-                var rider = selectedCart.getRider();
-
-                if(racer.getInvolvedPlayer() instanceof ServerPlayer serverPlayer && rider != null)
-                {
-                    PacketDistributor.sendToPlayer(serverPlayer, new SelectedCartPacket(racer.getRacerId(), rider.getId()));
-                }
-            }
-        }
+        selectedRaceCarts = new ArrayList<>(carts);
     }
 
-    public int getCurrentTrackIndex()
+    public Collection<RaceCart> getSelectedRaceCarts()
     {
-        return currentTrackIndex;
-    }
-
-    public void setCurrentTrackIndex(int currentIndex)
-    {
-        this.currentTrackIndex = currentIndex;
+        return selectedRaceCarts;
     }
 
     public void setCurrentTrack(RaceTrack track)
@@ -411,9 +386,9 @@ public class GameInstance {
         var yawRotation = firstCheckpoint.getRotation();
 
         int idx = 0;
-        for(var racer : players.getRacers())
+        for(var raceCart : selectedRaceCarts)
         {
-            var cartSublevel = racer.getRaceCart().getSubLevel();
+            var cartSublevel = raceCart.getSubLevel();
 
             if(cartSublevel instanceof ServerSubLevel serverSublevel)
             {
@@ -423,7 +398,7 @@ public class GameInstance {
                 if (container == null || serverSublevel.isRemoved()) {
                     CreateLetsRace.LOGGER.warn(
                         "Cannot respawn cart {}: physics container is unavailable.",
-                        racer.getRaceCart().getCartId()
+                        raceCart.getCartId()
                     );
                     return;
                 }
@@ -478,7 +453,6 @@ public class GameInstance {
 
             }
         }
-        
     }
 
     public void tick() {
@@ -486,13 +460,24 @@ public class GameInstance {
             case UNINITIALIZED:
                 break;
             case WAITING_FOR_PLAYERS:
+                if(stateImpl != null)
+                {
+                    stateImpl.tick();
+                }
                 break;
             case CART_SELECTION:
+                if(stateImpl != null)
+                {
+                    stateImpl.tick();
+                }
                 break;
             case TRACK_SELECTION:
                 break;
             case RACING:
-                SendUpdates();
+                if(com.example.createletsrace.Config.ENABLE_MULTIPLE_RACERS_PER_CLIENT.isTrue())
+                {
+                    SendUpdates();
+                }
                 if(stateImpl != null)
                 {
                     stateImpl.tick();

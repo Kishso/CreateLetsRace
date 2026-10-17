@@ -6,15 +6,18 @@ import com.example.createletsrace.render.RacingScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
-public class RacingStateClient {
+public class RacingStateClient implements StateInterfaceClient{
 
     private GameInstanceClient gameInstanceClient;
 
     public RacingStateClient(GameInstanceClient gameinstance)
     {
         this.gameInstanceClient = gameinstance;
+    }
 
-        // Minecraft.getInstance().setScreen(new RacingScreen(Component.literal("My Custom Menu")));
+    @Override
+    public void tick() {
+        return;
     }
     
 }

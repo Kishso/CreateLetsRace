@@ -13,15 +13,20 @@ public enum ControllerInput {
     Use(2),
     Respawn(3),
 
-    JoystickX(4),
-    JoystickY(5),
+    LeftJoystickX(4),
+    LeftJoystickY(5),
+    LeftJoystickPress(6),
 
-    DpadUp(6),
-    DpadDown(7),
-    DpadLeft(8),
-    DpadRight(9),
+    DpadUp(7),
+    DpadDown(8),
+    DpadLeft(9),
+    DpadRight(10),
 
-    Menu(10);
+    RightJoystickX(11),
+    RightJoystickY(12),
+    RightJoystickPress(13),
+
+    Menu(14);
 
     private final int value;
     

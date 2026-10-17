@@ -4,6 +4,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 
+import net.minecraft.core.Holder;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+
 public class RaceTrack {
 
     private String trackName;
@@ -13,11 +17,15 @@ public class RaceTrack {
 
     boolean isOccupied;
 
+    Holder.Reference<SoundEvent> trackMusic;
+
     public RaceTrack(String name)
     {
         this.trackName = name;
         checkpoints = new ArrayList<>();
         isOccupied = false;
+
+        trackMusic = SoundEvents.MUSIC_DISC_CAT;
 
         numLaps = 3;
     }
@@ -59,6 +67,16 @@ public class RaceTrack {
     public Checkpoint getFirstCheckpoint()
     {
         return checkpoints.getFirst();
+    }
+
+    public Holder.Reference<SoundEvent> getTrackMusic()
+    {
+        return trackMusic;
+    }
+
+    public void setTrackMusic(Holder.Reference<SoundEvent> sound)
+    {
+        trackMusic = sound;
     }
 
     public int getNumLaps()

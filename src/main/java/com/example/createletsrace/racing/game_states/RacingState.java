@@ -1,22 +1,16 @@
 package com.example.createletsrace.racing.game_states;
 
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map.Entry;
-import java.util.TreeMap;
 
-import org.checkerframework.checker.units.qual.K;
-import org.joml.Quaterniond;
 import org.joml.Vector3d;
 
-import com.example.createletsrace.CreateLetsRace;
 import com.example.createletsrace.controller.ControllerInput;
 import com.example.createletsrace.network.ControllerInputPacket;
+import com.example.createletsrace.network.NotifyPacket;
 import com.example.createletsrace.network.UpdatedDriverLapPacket;
 import com.example.createletsrace.network.UpdatedDriverRankingPacket;
 import com.example.createletsrace.racing.GameInstance;
@@ -24,12 +18,19 @@ import com.example.createletsrace.racing.Racer;
 import com.example.createletsrace.tracks.Checkpoint;
 import com.example.createletsrace.tracks.RaceTrack;
 
-import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
-import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
-import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
-import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.Music;
+import net.minecraft.sounds.Musics;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -44,6 +45,8 @@ public class RacingState implements StateInterface{
     private HashMap<Racer,Checkpoint> previousCheckpoints;
 
     private HashSet<Racer> finishedRacers;
+
+    private int tickCountdown = 60;
 
     private record PlayerPosition(RaceTrack track, int currentLap, Checkpoint nextCheckpoint, Vector3d currentPosition) implements Comparable<PlayerPosition>
     {
@@ -93,10 +96,8 @@ public class RacingState implements StateInterface{
 
         int idx = 0;
         int distanceFromLineOffset = -5;
-        for(var racer : gameInstance.getPlayerRoster().getRacers())
+        for(var cart : gameInstance.getSelectedRaceCarts())
         {
-            var cart = racer.getRaceCart();
-
             var newBlockPos = centerPos.relative(Direction.fromYRot(yawRotation), distanceFromLineOffset);
             distanceFromLineOffset -= 2;
 
@@ -126,16 +127,65 @@ public class RacingState implements StateInterface{
 
     public void tick()
     {
-        // Update Checkpoints
-        for(var racer : gameInstance.getPlayerRoster().getRacers())
+        if(tickCountdown > 0)
         {
+            if(tickCountdown % 20 == 0)
+            {
+                for(var player : gameInstance.getInvolvedClients())
+                {
+                    if(player instanceof ServerPlayer serverPlayer)
+                    {
+                        // Display message
+                        serverPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(0, 20, 0));
+                        // Send the main title component
+                        Integer secondsLeft = tickCountdown / 20;
+                        serverPlayer.connection.send(new ClientboundSetTitleTextPacket(Component.literal(secondsLeft.toString()+"!")));
+                        serverPlayer.playNotifySound(SoundEvents.BAMBOO_BREAK, SoundSource.MUSIC, 1.0f, 1.0f);
+                    }
+                }
+            }
+            tickCountdown--;
+
+            if(tickCountdown == 0)
+            {
+                for(var player : gameInstance.getInvolvedClients())
+                {
+                    if(player instanceof ServerPlayer serverPlayer)
+                    {
+                        // Display message
+                        serverPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(0, 20, 0));
+                        // Send the main title component
+                        serverPlayer.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Go!")));
+                        serverPlayer.playNotifySound(SoundEvents.BELL_BLOCK, SoundSource.MUSIC, 1.0f, 1.0f);
+                        
+                        ClientboundSoundEntityPacket packet = new ClientboundSoundEntityPacket(
+                            this.raceTrack.getTrackMusic(), 
+                            SoundSource.RECORDS, 
+                            serverPlayer, 
+                            1.0F, // Volume
+                            1.0F, // Pitch
+                            serverPlayer.getRandom().nextLong() // Seed
+                        );
+                        
+                        // Send directly to the target player's connection
+                        serverPlayer.connection.send(packet);
+                    }
+                }
+            }
+            return;
+        }
+
+        // Update Checkpoints
+        for(var cart : gameInstance.getSelectedRaceCarts())
+        {
+            var racer = cart.getRider();
             if(finishedRacers.contains(racer))
             {
                 continue;
             }
 
             var currentPosition = currentPositions.get(racer);
-            var newCartPosition = racer.getRaceCart().getSubLevel().logicalPose().position();
+            var newCartPosition = cart.getSubLevel().logicalPose().position();
             if(currentPosition.nextCheckpoint.isWithinBounds(newCartPosition))
             {
                 previousCheckpoints.put(racer, currentPosition.nextCheckpoint);
@@ -145,6 +195,9 @@ public class RacingState implements StateInterface{
                     {
                         currentPositions.remove(racer);
                         finishedRacers.add(racer);
+                        if(racer.getInvolvedPlayer() instanceof ServerPlayer serverPlayer)
+                            PacketDistributor.sendToPlayer(serverPlayer, new NotifyPacket("Race Finished!",
+                                "Finished in " + (gameInstance.getPlayerRoster().getPlayerCount() - currentPositions.size())));
                     }
                     else
                     {
@@ -185,12 +238,19 @@ public class RacingState implements StateInterface{
         if(finishedRacers.size() == gameInstance.getPlayerRoster().getPlayerCount())
         {
             gameInstance.setCurrentState(GameInstance.State.TRACK_SELECTION);
+            gameInstance.setStateImplmentation(new TrackSelectionState(gameInstance));
             raceTrack.setOccupied(false);
         }
     }
 
     public void handleInput(ControllerInputPacket payload, IPayloadContext context) {
         var racer = gameInstance.getPlayerRoster().getRacer(payload.racerId());
+
+        if(tickCountdown > 0)
+        {
+            return;
+        }
+
         switch(payload.input())
         {
             case ControllerInput.Menu:

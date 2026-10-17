@@ -30,8 +30,6 @@ public class CartRoster extends SavedData{
     
     private List<RaceCart> raceCarts;
 
-    private HashMap<String, RaceCart> currentSelections;
-
     public static CartRoster create()
     {
         return new CartRoster();
@@ -39,7 +37,6 @@ public class CartRoster extends SavedData{
 
     public CartRoster() {
         raceCarts = new ArrayList<>();
-        currentSelections = new HashMap<>();
     }
     
     public RaceCart getRaceCartById(String cartId) {
@@ -66,73 +63,6 @@ public class CartRoster extends SavedData{
         this.setDirty();
     }
 
-    public void initPlayerSelection(String racerId)
-    {
-        // Get next available cart
-        var availableCarts = new LinkedHashSet<RaceCart>(raceCarts);
-        availableCarts.removeAll(currentSelections.values());
-
-        currentSelections.put(racerId, availableCarts.getFirst());
-        CreateLetsRace.LOGGER.info("Racer {} has selected cart {}", racerId, currentSelections.get(racerId).getCartId());
-    }
-
-    public void incrementSelection(String racerId)
-    {
-        var currentSelection = currentSelections.get(racerId);
-        currentSelections.remove(racerId);
-
-        var availableCarts = new LinkedHashSet<RaceCart>(raceCarts);
-        availableCarts.removeAll(currentSelections.values());
-
-        boolean matchFound = false;
-        for(var cart : availableCarts)
-        {
-            if(matchFound)
-            {
-                currentSelections.put(racerId, cart);
-                break;
-            }
-
-            if(currentSelection == cart)
-            {
-                matchFound = true;
-            }
-
-            if(matchFound && availableCarts.getLast() == cart)
-            {
-                currentSelections.put(racerId, availableCarts.getFirst());
-            }
-        }
-        CreateLetsRace.LOGGER.info("Racer {} has selected cart {}", racerId, currentSelections.get(racerId).getCartId());
-    }
-
-    public void decrementSelection(String racerId)
-    {
-        var currentSelection = currentSelections.get(racerId);
-        currentSelections.remove(racerId);
-
-        var availableCarts = new LinkedHashSet<RaceCart>(raceCarts);
-        availableCarts.removeAll(currentSelections.values());
-
-        RaceCart lastCart = availableCarts.getLast();
-        for(var cart : availableCarts)
-        {
-            if(currentSelection == cart)
-            {
-                currentSelections.put(racerId, lastCart);
-                break;
-            }
-
-            lastCart = cart;
-        }
-        CreateLetsRace.LOGGER.info("Racer {} has selected cart {}", racerId, currentSelections.get(racerId).getCartId());
-    }
-
-    public RaceCart getPlayerSelection(String racerId)
-    {
-        return currentSelections.get(racerId);
-    }
-
     @Override
     public CompoundTag save(CompoundTag tag, Provider provider) {
         
@@ -141,7 +71,7 @@ public class CartRoster extends SavedData{
         {
             var cartTag = new CompoundTag();
             cartTag.putString("cart_id", cart.getCartId());
-            cartTag.putUUID("sublevel_id", cart.getSubLevel() == null? UUID.fromString(null) : cart.getSubLevel().getUniqueId());
+            cartTag.putUUID("sublevel_id", cart.getSubLevel() == null? new UUID(0, 0) : cart.getSubLevel().getUniqueId());
             cartTag.putString("primary_frequency", BuiltInRegistries.ITEM.getKey(cart.getPrimaryFrequencyItem()).toString());
 
             cartList.add(cartTag);

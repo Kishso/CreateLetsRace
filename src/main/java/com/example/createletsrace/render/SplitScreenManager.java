@@ -11,7 +11,6 @@ import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import dev.ryanhcode.sable.companion.SableCompanion;
 import dev.ryanhcode.sable.mixinhelpers.camera.new_camera_types.SableCameraTypes;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.SectionOcclusionGraph;
 import net.minecraft.client.renderer.ShaderInstance;
